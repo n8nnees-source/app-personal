@@ -1,0 +1,161 @@
+// Única capa que habla con Supabase. El resto de la app solo usa: leer, guardar, borrar.
+// Cada cambio va primero a una «cola» en el móvil (localStorage) y luego se envía;
+// si no hay conexión, se reintenta al volver. Así no se pierde ningún tick.
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
+import { SUPABASE_URL, SUPABASE_CLAVE } from './config.js';
+
+export const configurado = Boolean(SUPABASE_URL && SUPABASE_CLAVE);
+const sb = configurado ? createClient(SUPABASE_URL, SUPABASE_CLAVE) : null;
+
+// Columnas que identifican una fila en cada tabla (además de user_id)
+const CLAVES = {
+  plantillas: ['dia_semana'], dias: ['fecha'], habitos: ['id'], habitos_dia: ['fecha'],
+  objetivos: ['id'], pesos: ['fecha'], plan_secciones: ['id'], llamadas: ['id'], ajustes: [],
+};
+
+let uid = null;
+
+// ---------- Sesión ----------
+export async function sesion() {
+  const { data } = await sb.auth.getSession(); // funciona sin conexión: lee la sesión guardada
+  uid = data.session?.user?.id ?? null;
+  return data.session;
+}
+
+export async function iniciarSesion(correo, contrasena) {
+  const { data, error } = await sb.auth.signInWithPassword({ email: correo, password: contrasena });
+  if (error) throw error;
+  uid = data.user.id;
+  return data.user;
+}
+
+export async function cerrarSesion() {
+  if (hayPendientes() && !confirm('Hay cambios sin enviar todavía. Si cierras sesión se perderán. ¿Cerrar igualmente?')) return false;
+  const prefijo = `app:${uid}:`;
+  Object.keys(localStorage).filter(k => k.startsWith(prefijo)).forEach(k => localStorage.removeItem(k));
+  await sb.auth.signOut();
+  uid = null;
+  return true;
+}
+
+export const alCerrarSesion = fn => sb?.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT') fn(); });
+
+// ---------- Copia local ----------
+const clave = k => `app:${uid}:${k}`;
+function leerLocal(k, porDefecto) {
+  try { const v = localStorage.getItem(clave(k)); return v ? JSON.parse(v) : porDefecto; } catch { return porDefecto; }
+}
+function escribirLocal(k, v) {
+  try { localStorage.setItem(clave(k), JSON.stringify(v)); } catch { /* móvil sin espacio: seguimos */ }
+}
+
+// ---------- Estado (para el aviso de arriba) ----------
+let estado = 'ok';
+const oyentes = new Set();
+export function alCambiarEstado(fn) { oyentes.add(fn); fn(estado); }
+function ponerEstado(e) { estado = e; oyentes.forEach(fn => fn(e)); }
+
+// ---------- Leer ----------
+const idFila = (tabla, fila) => tabla + '|' + CLAVES[tabla].map(c => fila[c]).join('|');
+
+// Mezcla con lo leído los cambios que aún están en la cola, para no «deshacer» lo que acabas de tocar
+function conCola(tabla, filas) {
+  const res = filas.map(f => ({ ...f }));
+  for (const x of cola().filter(x => x.tabla === tabla)) {
+    const i = res.findIndex(f => idFila(tabla, f) === x.k);
+    if (x.op === 'borrar') { if (i >= 0) res.splice(i, 1); }
+    else if (i >= 0) Object.assign(res[i], x.fila);
+    else res.push({ ...x.fila });
+  }
+  return res;
+}
+
+// leer('dias', { filtro: q => q.eq('fecha', '2026-12-13'), orden: 'orden', cache: 'dia:2026-12-13' })
+// Devuelve un array de filas; filas.servidor = true si vienen de Supabase (no de la copia local).
+export async function leer(tabla, { filtro, orden, cache } = {}) {
+  const k = 't:' + (cache || tabla);
+  try {
+    let q = sb.from(tabla).select('*');
+    if (filtro) q = filtro(q);
+    if (orden) q = q.order(orden);
+    const { data, error } = await q;
+    if (error) throw error;
+    escribirLocal(k, data);
+    const filas = conCola(tabla, data);
+    filas.servidor = true;
+    return filas;
+  } catch (e) {
+    console.warn('Leyendo de la copia local:', tabla, e.message);
+    if (!navigator.onLine) ponerEstado('sin_conexion');
+    const filas = conCola(tabla, leerLocal(k, []));
+    filas.servidor = false;
+    return filas;
+  }
+}
+
+// ---------- Guardar ----------
+const cola = () => leerLocal('cola', []);
+export const hayPendientes = () => uid !== null && cola().length > 0;
+
+// guardar('dias', { fecha: '2026-12-13', hechos: {...} }): solo cambia las columnas que pasas
+export function guardar(tabla, fila) {
+  const c = cola();
+  const k = idFila(tabla, fila);
+  const i = c.findIndex(x => x.k === k);
+  if (i >= 0 && c[i].op === 'guardar') c[i].fila = { ...c[i].fila, ...fila };
+  else { if (i >= 0) c.splice(i, 1); c.push({ k, tabla, op: 'guardar', fila: { ...fila } }); }
+  escribirLocal('cola', c);
+  programarEnvio();
+}
+
+export function borrar(tabla, fila) {
+  const c = cola().filter(x => x.k !== idFila(tabla, fila));
+  c.push({ k: idFila(tabla, fila), tabla, op: 'borrar', fila: { ...fila } });
+  escribirLocal('cola', c);
+  programarEnvio();
+}
+
+let temporizador = null;
+function programarEnvio(ms = 400) {
+  ponerEstado(navigator.onLine ? 'guardando' : 'sin_conexion');
+  clearTimeout(temporizador);
+  temporizador = setTimeout(enviarCola, ms);
+}
+
+let enviando = false;
+export async function enviarCola() {
+  if (enviando || !uid) return;
+  if (!navigator.onLine) { if (cola().length) ponerEstado('sin_conexion'); return; }
+  enviando = true;
+  try {
+    let c = cola();
+    while (c.length) {
+      const x = c[0];
+      let r;
+      if (x.op === 'guardar') {
+        r = await sb.from(x.tabla).upsert({ ...x.fila, user_id: uid }, { onConflict: ['user_id', ...CLAVES[x.tabla]].join(',') });
+      } else {
+        let q = sb.from(x.tabla).delete().eq('user_id', uid);
+        for (const col of CLAVES[x.tabla]) q = q.eq(col, x.fila[col]);
+        r = await q;
+      }
+      const errorDefinitivo = r.error && r.status >= 400 && r.status < 500 && r.status !== 401;
+      if (r.error && !errorDefinitivo) throw r.error; // red o sesión: se reintenta más tarde
+      if (errorDefinitivo) { console.error('Cambio rechazado por Supabase:', x, r.error); ponerEstado('error'); }
+      // Quita de la cola lo enviado, salvo que haya cambiado mientras se enviaba
+      c = cola();
+      if (c.length && c[0].k === x.k && JSON.stringify(c[0]) === JSON.stringify(x)) c.shift();
+      escribirLocal('cola', c);
+    }
+    if (estado !== 'error') ponerEstado('ok');
+  } catch (e) {
+    console.warn('No se pudo enviar, se reintentará:', e.message);
+    ponerEstado(navigator.onLine ? 'reintentando' : 'sin_conexion');
+    setTimeout(enviarCola, 15000);
+  } finally {
+    enviando = false;
+  }
+}
+
+window.addEventListener('online', () => enviarCola());
+window.addEventListener('offline', () => { if (cola().length) ponerEstado('sin_conexion'); });

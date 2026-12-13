@@ -1,0 +1,108 @@
+-- Estructura de la base de datos de la app. SOLO estructura: nunca filas con datos personales.
+-- Cada tabla lleva user_id y RLS (seguridad a nivel de fila): cada usuario solo ve y cambia sus filas.
+-- user_id se rellena solo con auth.uid() (el usuario con sesión iniciada).
+
+-- Plantilla de cada día de la semana: 1 = lunes … 7 = domingo
+create table public.plantillas (
+  user_id    uuid not null default auth.uid() references auth.users on delete cascade,
+  dia_semana smallint not null check (dia_semana between 1 and 7),
+  bloques    jsonb not null default '[]'::jsonb,
+  comidas    jsonb not null default '[]'::jsonb,
+  primary key (user_id, dia_semana)
+);
+
+-- Un día concreto (se crea copiando la plantilla o lo escribe Claude)
+create table public.dias (
+  user_id     uuid not null default auth.uid() references auth.users on delete cascade,
+  fecha       date not null,
+  bloques     jsonb not null default '[]'::jsonb,
+  hechos      jsonb not null default '{}'::jsonb,   -- {"id_del_bloque": true}
+  comidas     jsonb not null default '[]'::jsonb,
+  nota        text  not null default '',
+  actualizado timestamptz not null default now(),
+  primary key (user_id, fecha)
+);
+
+-- Casillas del día (agua, pasos…): la lista
+create table public.habitos (
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  id      text not null,
+  nombre  text not null,
+  orden   int  not null default 0,
+  activo  boolean not null default true,
+  primary key (user_id, id)
+);
+
+-- Casillas marcadas cada día
+create table public.habitos_dia (
+  user_id  uuid not null default auth.uid() references auth.users on delete cascade,
+  fecha    date not null,
+  marcadas jsonb not null default '{}'::jsonb,       -- {"id_habito": true}
+  primary key (user_id, fecha)
+);
+
+-- Objetivos a 6 meses
+create table public.objetivos (
+  user_id      uuid not null default auth.uid() references auth.users on delete cascade,
+  id           text not null,
+  area         text not null,
+  tipo         text not null check (tipo in ('casilla', 'contador', 'peso')),
+  texto        text not null,
+  fecha_limite date,
+  meta         numeric,          -- contador: cifra a alcanzar; peso: kilos
+  paso         numeric not null default 1,
+  unidad       text not null default '',
+  hecho_el     date,
+  cuenta       numeric not null default 0,
+  orden        int not null default 0,
+  primary key (user_id, id)
+);
+
+-- Registro de peso
+create table public.pesos (
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  fecha   date not null,
+  kg      numeric(5,2) not null check (kg between 30 and 250),
+  primary key (user_id, fecha)
+);
+
+-- Plan de dieta y entreno, por secciones
+create table public.plan_secciones (
+  user_id   uuid not null default auth.uid() references auth.users on delete cascade,
+  id        text not null,
+  tipo      text not null default 'dieta',  -- dieta, entreno, compra, habitos…
+  titulo    text not null,
+  contenido text not null default '',
+  orden     int  not null default 0,
+  primary key (user_id, id)
+);
+
+-- Llamadas del negocio
+create table public.llamadas (
+  user_id   uuid not null default auth.uid() references auth.users on delete cascade,
+  id        text not null,
+  empresa   text not null,
+  telefono  text not null default '',
+  resultado text check (resultado in ('interesado', 'otro_dia', 'no_coge', 'no')),
+  fecha     date,
+  orden     int not null default 0,
+  primary key (user_id, id)
+);
+
+-- Ajustes sueltos (guion de llamadas, meta semanal, límites del móvil…)
+create table public.ajustes (
+  user_id uuid primary key default auth.uid() references auth.users on delete cascade,
+  datos   jsonb not null default '{}'::jsonb
+);
+
+-- RLS: la misma regla en todas las tablas
+do $$
+declare t text;
+begin
+  foreach t in array array['plantillas','dias','habitos','habitos_dia','objetivos','pesos','plan_secciones','llamadas','ajustes'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('create policy "solo_mis_filas" on public.%I for all to authenticated
+                    using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()))', t);
+    execute format('revoke all on public.%I from anon', t);
+  end loop;
+end $$;

@@ -1,0 +1,63 @@
+# App personal: Hoy · Semana · Objetivos · Plan · Progreso
+
+App web instalable en el móvil (PWA, «aplicación web progresiva») que une «Mi día», «Mis objetivos» y el plan de dieta y entreno de un estudiante de 1º de ASIR. Se usa sobre todo en el móvil.
+
+## Cómo trabajar con el usuario
+- Todo en español: interfaz, código (nombres), comentarios y respuestas.
+- Es su primer proyecto: explica cada decisión y cada comando antes de ejecutarlo. Ninguna sigla sin explicar.
+- Trabaja por fases y para al final de cada una para que pruebe en el móvil.
+- Avisa y espera su «sí» antes de crear servicios (Supabase, GitHub) y antes de cada `git push` (publica).
+
+## Regla de oro: el repositorio es PÚBLICO
+Ningún dato personal en el código: dieta, objetivos, plantillas, horarios, casillas, empresas, teléfonos, guion de llamadas.
+Todo eso vive solo en Supabase. Si una tabla está vacía, la app muestra un estado vacío, nunca datos de ejemplo.
+Antes de cada `git push`, busca textos personales en la carpeta.
+
+## Tecnología
+- HTML + CSS + JavaScript (módulos), sin framework ni compilación. Supabase JS desde CDN (jsdelivr).
+- Supabase (proyecto «app-personal»): PostgreSQL + inicio de sesión con correo y contraseña. Registros nuevos desactivados.
+- RLS (seguridad a nivel de fila) en todas las tablas: `user_id = auth.uid()`. Nunca desactivarlo.
+- Publicación: GitHub Pages. Rutas siempre relativas (`./`), la app vive en `/app-personal/`.
+- Copia local en `localStorage` + cola de cambios pendientes si no hay conexión.
+
+## Estructura
+- `index.html`, `css/estilos.css`, `manifest.json`, `sw.js` (service worker: caché para abrir sin conexión), `iconos/`
+- `js/config.js` URL y clave publishable (pública por diseño) · `js/datos.js` única capa que habla con Supabase
+- `js/fechas.js` fechas · `js/app.js` arranque y pestañas · `js/hoy.js`, `js/semana.js`, `js/objetivos.js`, `js/plan.js`, `js/progreso.js`
+- `supabase/esquema.sql` estructura de tablas y RLS (sin filas)
+- `servidor.ps1` servidor local: `powershell -ExecutionPolicy Bypass -File servidor.ps1` → http://localhost:8000
+
+## Reglas de la app
+- El día cambia a las 5:00: un bloque a las 00:30 pertenece al día anterior.
+- Casillas del día: se gana el día con `ajustes.datos.casillas_para_ganar` (9) marcadas.
+- `sw.js` usa «primero la red» sin caché del navegador: los cambios de archivos se ven solos. Sube `VERSION` solo si cambias `sw.js`; al detectarlo, la app se recarga sola una vez.
+- Estilos: `[hidden]` lleva `display: none !important`; no lo quites (si no, `display: grid/flex` anula `hidden`).
+
+## Escribir o cambiar el día desde el chat (conector de Supabase, `execute_sql`)
+Tu `user_id`: `select id from auth.users where email = '<correo del usuario>';`
+Como SQL directo no tiene sesión, pon siempre `user_id` a mano.
+
+Tabla `dias` (clave `user_id` + `fecha`): `bloques` jsonb, `hechos` jsonb `{"id": true}`, `comidas` jsonb, `nota` text.
+Tabla `plantillas` (clave `user_id` + `dia_semana`, 1 = lunes … 7 = domingo): `bloques`, `comidas`.
+Bloque: `{"id":"b1","hora":"10:50","hasta":"12:35","tipo":"tu","titulo":"Gimnasio: Pierna B","detalles":["…"],"motivo":"…"}`
+- `tipo`: `estudio` | `comida` | `rezo` | `tu` | `negocio`. `hasta` y `motivo` pueden ser `null`. Ordénalos por hora (00:00–04:59 van al final).
+- `id` único dentro del día; si cambias un bloque, conserva su `id` para no perder si estaba hecho.
+Comida: `{"hora":"12:45","titulo":"Desayuno grande","texto":"…","kcal":760,"proteina":47}`
+
+Sustituir el día entero:
+```sql
+insert into dias (user_id, fecha, bloques, comidas) values ('<uid>', '2026-12-14', '[…]'::jsonb, '[…]'::jsonb)
+on conflict (user_id, fecha) do update set bloques = excluded.bloques, comidas = excluded.comidas, actualizado = now();
+```
+Crear el día desde su plantilla (`isodow`: 1 = lunes):
+```sql
+insert into dias (user_id, fecha, bloques, comidas)
+select user_id, date '2026-12-14', bloques, comidas from plantillas
+where user_id = '<uid>' and dia_semana = extract(isodow from date '2026-12-14')
+on conflict (user_id, fecha) do nothing;
+```
+Añadir un bloque al final: `update dias set bloques = bloques || '[{…}]'::jsonb, actualizado = now() where user_id = '<uid>' and fecha = '…';`
+No borres bloques marcados como hechos (`hechos`) sin avisar al usuario.
+
+## Fases
+1. Inicio de sesión + Hoy, publicada · 2. Semana y Plan · 3. Objetivos y Progreso · 4. Migrar datos de las páginas viejas de Claude.

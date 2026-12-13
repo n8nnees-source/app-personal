@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mi app</title>
+<meta name="description" content="Mi día, objetivos, plan y progreso">
+<meta name="theme-color" content="#e2481f">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./iconos/icono-192.png" type="image/png">
+<link rel="apple-touch-icon" href="./iconos/icono-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Mi app">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./css/estilos.css">
+<script type="module" src="./js/app.js"></script>
+</head>
+<body>
+
+<!-- Falta configurar Supabase en js/config.js -->
+<div class="pantalla centro" id="sin-config" hidden>
+  <div class="card"><h1>Falta configurar</h1><p class="sub">Rellena <code>js/config.js</code> con la dirección y la clave publishable de tu proyecto de Supabase.</p></div>
+</div>
+
+<!-- Iniciar sesión -->
+<div class="pantalla centro" id="login" hidden>
+  <form class="card form" id="form-login">
+    <h1>Mi app</h1>
+    <p class="sub">Entra con tu correo y tu contraseña.</p>
+    <label class="campo"><span>Correo</span><input name="correo" type="email" autocomplete="username" required></label>
+    <label class="campo"><span>Contraseña</span><input name="contrasena" type="password" autocomplete="current-password" required></label>
+    <p class="error" id="login-error" hidden></p>
+    <button type="submit" class="btn main">Entrar</button>
+  </form>
+</div>
+
+<!-- La app -->
+<div class="pantalla" id="app" hidden>
+  <p class="estado" id="estado" role="status" hidden></p>
+  <main>
+    <section id="p-hoy" data-titulo="Hoy"></section>
+    <section id="p-semana" data-titulo="Semana" hidden></section>
+    <section id="p-objetivos" data-titulo="Objetivos" hidden></section>
+    <section id="p-plan" data-titulo="Plan" hidden></section>
+    <section id="p-progreso" data-titulo="Progreso" hidden></section>
+  </main>
+  <nav class="pestanas" aria-label="Pestañas">
+    <button type="button" data-p="hoy"><span aria-hidden="true">☀️</span>Hoy</button>
+    <button type="button" data-p="semana"><span aria-hidden="true">📅</span>Semana</button>
+    <button type="button" data-p="objetivos"><span aria-hidden="true">🎯</span>Objetivos</button>
+    <button type="button" data-p="plan"><span aria-hidden="true">🍽️</span>Plan</button>
+    <button type="button" data-p="progreso"><span aria-hidden="true">📈</span>Progreso</button>
+  </nav>
+</div>
+
+<dialog id="dlg"></dialog>
+</body>
+</html>
