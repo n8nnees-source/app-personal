@@ -19,8 +19,17 @@ create table public.dias (
   hechos      jsonb not null default '{}'::jsonb,   -- {"id_del_bloque": true}
   comidas     jsonb not null default '[]'::jsonb,
   nota        text  not null default '',
+  tres        jsonb not null default '[]'::jsonb,   -- «Las 3 de hoy»: [{"texto": "…", "hecho": false}]
   actualizado timestamptz not null default now(),
   primary key (user_id, fecha)
+);
+
+-- «Foco de la semana»: una fila por semana, identificada por su lunes
+create table public.semanas (
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  lunes   date not null check (extract(isodow from lunes) = 1),
+  foco    text not null default '',
+  primary key (user_id, lunes)
 );
 
 -- Casillas del día (agua, pasos…): la lista
@@ -99,7 +108,7 @@ create table public.ajustes (
 do $$
 declare t text;
 begin
-  foreach t in array array['plantillas','dias','habitos','habitos_dia','objetivos','pesos','plan_secciones','llamadas','ajustes'] loop
+  foreach t in array array['plantillas','dias','semanas','habitos','habitos_dia','objetivos','pesos','plan_secciones','llamadas','ajustes'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('create policy "solo_mis_filas" on public.%I for all to authenticated
                     using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()))', t);

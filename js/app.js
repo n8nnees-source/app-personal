@@ -57,9 +57,9 @@ async function irA(nombre) {
   if (montadas.has(nombre)) { mod?.refrescar(); return; }
   montadas.add(nombre);
   if (mod) await mod.montar(sec);
-  else sec.innerHTML = `<header class="cabecera"><h1>${sec.dataset.titulo}</h1></header>
-    <div class="card"><p class="vacio">Llega en la fase ${fase}.</p></div>
-    ${nombre === 'progreso' ? '<div class="card"><button type="button" class="btn" id="salir">Cerrar sesión</button></div>' : ''}`;
+  else sec.innerHTML = `<header class="cab-hoy"><div class="cab-titulo"><h1>${sec.dataset.titulo}</h1></div></header>
+    <section class="tarjeta"><p class="vacio">Llega en la fase ${fase}.</p></section>
+    ${nombre === 'progreso' ? '<section class="tarjeta"><button type="button" class="btn" id="salir">Cerrar sesión</button></section>' : ''}`;
 }
 
 document.querySelector('nav.pestanas').addEventListener('click', e => {

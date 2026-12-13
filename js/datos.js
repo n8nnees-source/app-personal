@@ -9,7 +9,7 @@ const sb = configurado ? createClient(SUPABASE_URL, SUPABASE_CLAVE) : null;
 
 // Columnas que identifican una fila en cada tabla (además de user_id)
 const CLAVES = {
-  plantillas: ['dia_semana'], dias: ['fecha'], habitos: ['id'], habitos_dia: ['fecha'],
+  plantillas: ['dia_semana'], dias: ['fecha'], semanas: ['lunes'], habitos: ['id'], habitos_dia: ['fecha'],
   objetivos: ['id'], pesos: ['fecha'], plan_secciones: ['id'], llamadas: ['id'], ajustes: [],
 };
 

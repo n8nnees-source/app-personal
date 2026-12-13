@@ -6,7 +6,8 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 
 export const nuevoId = (prefijo = 'x') => prefijo + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
-export const num = (n, dec = 0) => Number(n || 0).toLocaleString('es-ES', { maximumFractionDigits: dec });
+// 3705 → «3.705». useGrouping 'always': en español, por norma, 1900 sale sin punto; aquí lo queremos siempre.
+export const num = (n, dec = 0) => Number(n || 0).toLocaleString('es-ES', { maximumFractionDigits: dec, useGrouping: 'always' });
 
 function campoHTML(c) {
   const id = 'f-' + c.nombre;
