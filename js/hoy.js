@@ -43,9 +43,10 @@ export async function refrescar() {
   if (!raiz) return;
   fecha = hoyISO();
   const ds = diaSemana(fecha), lunes = lunesDe(fecha);
-  const [filasDia, plantilla, sem, hab, hd, ll, aj] = await Promise.all([
+  const [filasDia, plantilla, rezos, sem, hab, hd, ll, aj] = await Promise.all([
     leer('dias', { filtro: q => q.eq('fecha', fecha), cache: 'dia:' + fecha }),
     leer('plantillas', { filtro: q => q.eq('dia_semana', ds), cache: 'plantilla:' + ds }),
+    leer('rezos', { filtro: q => q.eq('fecha', fecha), cache: 'rezos:' + fecha }),
     leer('semanas', { filtro: q => q.eq('lunes', lunes), cache: 'semana:' + lunes }),
     leer('habitos', { orden: 'orden' }),
     leer('habitos_dia', { filtro: q => q.gte('fecha', sumarDias(fecha, -400)), cache: 'habitos_dia' }),
@@ -55,10 +56,12 @@ export async function refrescar() {
   dia = filasDia.find(d => d.fecha === fecha);
   if (!dia) {
     const p = plantilla[0];
-    dia = { fecha, bloques: p?.bloques ?? [], comidas: p?.comidas ?? [], hechos: {}, nota: '', tres: [] };
+    const horasRezo = rezos.find(r => r.fecha === fecha);
+    dia = { fecha, bloques: conHorasDeRezo(p?.bloques ?? [], horasRezo), comidas: p?.comidas ?? [], hechos: {}, nota: '', tres: [] };
     // Solo se crea el día desde la plantilla si sabemos seguro que no existe en el servidor
-    // (si no, podríamos pisar un día que Claude ya ha escrito).
-    if (p && filasDia.servidor && plantilla.servidor) guardar('dias', { ...dia });
+    // (si no, podríamos pisar un día que Claude ya ha escrito) y si las horas de rezo
+    // vienen del servidor (si no, se guardaría con las horas de la plantilla).
+    if (p && filasDia.servidor && plantilla.servidor && rezos.servidor) guardar('dias', { ...dia });
   }
   dia.bloques = normalizar(dia.bloques, 'b');
   dia.comidas = normalizar(dia.comidas, 'c');
@@ -70,6 +73,21 @@ export async function refrescar() {
   llamadas = ll;
   ajustes = aj[0]?.datos ?? {};
   pintar();
+}
+
+// Al crear el día desde la plantilla, los bloques de rezo (tipo «rezo» y título Fajr, Dhuhr, Asr, Maghrib o Isha)
+// cogen la hora de la tabla rezos de ese día. Si el bloque tiene «hasta», se mueve igual para conservar la duración.
+const REZOS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+const aHora = m => `${dos(Math.floor(m / 60) % 24)}:${dos(m % 60)}`;
+function conHorasDeRezo(bloques, horas) {
+  if (!horas) return bloques;
+  return bloques.map(b => {
+    const nombre = b.tipo === 'rezo' && REZOS.find(r => new RegExp(`\\b${r}\\b`, 'i').test(b.titulo || ''));
+    const nueva = nombre && horas[nombre] ? String(horas[nombre]).slice(0, 5) : null;
+    if (!nueva) return b;
+    const hasta = b.hasta ? aHora(minutos(nueva) + minutos(b.hasta) - minutos(b.hora)) : b.hasta;
+    return { ...b, hora: nueva, hasta };
+  });
 }
 
 // Bloques y comidas: ordenados por hora y con id (por si Claude escribió alguno sin id)

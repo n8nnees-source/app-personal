@@ -29,6 +29,8 @@ Antes de cada `git push`, busca textos personales en la carpeta.
 
 ## Reglas de la app
 - El día cambia a las 5:00: un bloque a las 00:30 pertenece al día anterior.
+- Al crear un día desde su plantilla, los bloques `tipo: rezo` llamados Fajr, Dhuhr, Asr, Maghrib o Isha cogen la hora de la tabla
+  `rezos` (clave `user_id` + `fecha`; columnas `fajr`…`isha`, time) de ese día. Los días ya creados no se tocan.
 - Casillas del día: se gana el día con `ajustes.datos.casillas_para_ganar` (9) marcadas.
 - `sw.js` usa «primero la red» sin caché del navegador: los cambios de archivos se ven solos. Sube `VERSION` solo si cambias `sw.js`; al detectarlo, la app se recarga sola una vez.
 - Estilos: `[hidden]` lleva `display: none !important`; no lo quites (si no, `display: grid/flex` anula `hidden`).
