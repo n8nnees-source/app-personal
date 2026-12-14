@@ -5,17 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mi app</title>
 <meta name="description" content="Mi día, objetivos, plan y progreso">
-<meta name="theme-color" content="#0D141C">
+<meta name="theme-color" content="#1E1E1C">
 <meta name="color-scheme" content="dark">
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./iconos/icono-192.png" type="image/png">
 <link rel="apple-touch-icon" href="./iconos/icono-180.png">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Mi app">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./css/estilos.css">
 <script type="module" src="./js/app.js"></script>
 </head>
@@ -40,6 +41,18 @@
 
 <!-- La app -->
 <div class="pantalla" id="app" hidden>
+  <!-- Cabecera: en el PC, marca + pestañas + fecha; en el móvil las pestañas bajan a una barra fija -->
+  <header class="cabecera">
+    <p class="marca">Mi día<span class="cereza">.</span></p>
+    <nav class="pestanas" aria-label="Secciones">
+      <button type="button" data-p="hoy">Hoy</button>
+      <button type="button" data-p="semana">Semana</button>
+      <button type="button" data-p="objetivos">Objetivos</button>
+      <button type="button" data-p="plan">Plan</button>
+      <button type="button" data-p="progreso">Progreso</button>
+    </nav>
+    <p class="fecha-cab" id="fecha-cab"></p>
+  </header>
   <p class="estado" id="estado" role="status" hidden></p>
   <main>
     <section id="p-hoy" data-titulo="Hoy"></section>
@@ -48,15 +61,6 @@
     <section id="p-plan" data-titulo="Plan" hidden></section>
     <section id="p-progreso" data-titulo="Progreso" hidden></section>
   </main>
-  <!-- En el móvil, barra abajo; en el PC (900 px o más), menú lateral -->
-  <nav class="pestanas" aria-label="Pestañas">
-    <p class="marca">Mi app</p>
-    <button type="button" data-p="hoy"><span class="punto" aria-hidden="true"></span>Hoy</button>
-    <button type="button" data-p="semana"><span class="punto" aria-hidden="true"></span>Semana</button>
-    <button type="button" data-p="objetivos"><span class="punto" aria-hidden="true"></span>Objetivos</button>
-    <button type="button" data-p="plan"><span class="punto" aria-hidden="true"></span>Plan</button>
-    <button type="button" data-p="progreso"><span class="punto" aria-hidden="true"></span>Progreso</button>
-  </nav>
 </div>
 
 <dialog id="dlg"></dialog>

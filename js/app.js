@@ -1,6 +1,7 @@
 // Arranque: sesión, pestañas y aviso de guardado.
 import { configurado, sesion, iniciarSesion, cerrarSesion, alCerrarSesion, alCambiarEstado, enviarCola } from './datos.js';
 import * as hoy from './hoy.js';
+import { MESES_CORTOS } from './fechas.js';
 
 // Cada pestaña: su módulo (o null si llega en una fase posterior)
 const PESTANAS = {
@@ -57,9 +58,9 @@ async function irA(nombre) {
   if (montadas.has(nombre)) { mod?.refrescar(); return; }
   montadas.add(nombre);
   if (mod) await mod.montar(sec);
-  else sec.innerHTML = `<header class="cab-hoy"><div class="cab-titulo"><h1>${sec.dataset.titulo}</h1></div></header>
+  else sec.innerHTML = `<h1 class="titulo-pestana">${sec.dataset.titulo}<span class="cereza">.</span></h1>
     <section class="tarjeta"><p class="vacio">Llega en la fase ${fase}.</p></section>
-    ${nombre === 'progreso' ? '<section class="tarjeta"><button type="button" class="btn" id="salir">Cerrar sesión</button></section>' : ''}`;
+    ${nombre === 'progreso' ? '<section class="tarjeta"><div class="acciones"><button type="button" class="boton peq" id="salir">Cerrar sesión</button></div></section>' : ''}`;
 }
 
 document.querySelector('nav.pestanas').addEventListener('click', e => {
@@ -79,6 +80,15 @@ document.addEventListener('visibilitychange', () => {
   const activa = location.hash.slice(1) || 'hoy';
   PESTANAS[activa]?.mod?.refrescar();
 });
+
+// Fecha y hora de la cabecera: «Lun 14 dic · 11:47»
+const DIAS_CORTOS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+function pintarFecha() {
+  const d = new Date(), hora = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  $('#fecha-cab').textContent = `${DIAS_CORTOS[d.getDay()]} ${d.getDate()} ${MESES_CORTOS[d.getMonth()]} · ${hora}`;
+}
+pintarFecha();
+setInterval(pintarFecha, 10000);
 
 // Aviso pequeño arriba: guardado / guardando / sin conexión
 const TEXTOS = {

@@ -32,20 +32,22 @@ Antes de cada `git push`, busca textos personales en la carpeta.
 - Casillas del día: se gana el día con `ajustes.datos.casillas_para_ganar` (9) marcadas.
 - `sw.js` usa «primero la red» sin caché del navegador: los cambios de archivos se ven solos. Sube `VERSION` solo si cambias `sw.js`; al detectarlo, la app se recarga sola una vez.
 - Estilos: `[hidden]` lleva `display: none !important`; no lo quites (si no, `display: grid/flex` anula `hidden`).
-- Diseño «panel de mando» oscuro (lienzo de diseño de Claude DCPkd4iJqMHJxaqnVc6zve). Móvil: una columna y pestañas abajo;
-  desde 900 px: menú lateral y columnas `auto-fit` de 320 px. Iconos en SVG, sin emojis. Números con `num()` de `ui.js`.
+- Diseño «V2 · fusión mejorada», carbón y cereza: colores solo con las variables de `:root` (nada de colores sueltos), Instrument Serif + Instrument Sans,
+  sin MAYÚSCULAS espaciadas. Móvil: una columna y pestañas abajo; desde 900 px pestañas en la cabecera; desde 1100 px «Tu día» a la izquierda.
+  Movimiento (`js/movimiento.js`): solo transform, opacity y filter; entrada una sola vez; respeta `prefers-reduced-motion`. Iconos SVG. Números con `num()`.
 
 ## Probar sin navegador
 VS Code lleva un motor de Node.js: `ELECTRON_RUN_AS_NODE=1 "<carpeta de VS Code>/Code.exe" --check archivo.js`.
 Para probar una pestaña, cópiala a la carpeta temporal con un `datos.js` falso (datos de prueba) y un `package.json`
 con `{"type":"module"}`; nunca metas datos de prueba personales en el repositorio.
+Capturas: Chrome sin ventana (`chrome.exe --headless=new --screenshot`) con perfil temporal; para 390 px, mete la app en un iframe de 390 px.
 
 ## Escribir o cambiar el día desde el chat (conector de Supabase, `execute_sql`)
 Tu `user_id`: `select id from auth.users where email = '<correo del usuario>';`
 Como SQL directo no tiene sesión, pon siempre `user_id` a mano.
 
 Tabla `dias` (clave `user_id` + `fecha`): `bloques` jsonb, `hechos` jsonb `{"id": true}` (bloques y comidas), `comidas` jsonb, `nota` text,
-`tres` jsonb («Las 3 de hoy», máximo 3): `[{"texto":"…","hecho":false}]`.
+`tres` jsonb («Las 3 de hoy», máximo 3): `[{"texto":"…","estado":"pendiente","hecho":false}]` (`estado`: `pendiente` | `en_curso` | `hecho`).
 Tabla `semanas` (clave `user_id` + `lunes`, siempre un lunes): `foco` text («Foco de la semana»).
 Tabla `plantillas` (clave `user_id` + `dia_semana`, 1 = lunes … 7 = domingo): `bloques`, `comidas`.
 Bloque: `{"id":"b1","hora":"10:50","hasta":"12:35","tipo":"tu","titulo":"Gimnasio: Pierna B","detalles":["…"],"motivo":"…"}`
