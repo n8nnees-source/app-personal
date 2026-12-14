@@ -34,6 +34,8 @@ Antes de cada `git push`, busca textos personales en la carpeta.
 - Al tachar el bloque actual: si lo siguiente empieza en más de 2 min, «Hecho. Te sobran X minutos» con «Empezar lo siguiente ya»
   (cambia su `hora` a la actual y guarda) o «Descanso» (solo en el dispositivo). No se adelantan los rezos ni los bloques cuyo título
   empieza por un texto de `ajustes.datos.hora_fija` (lista en Supabase: así ningún nombre personal va en el código).
+- Las flechas ‹ › y tocar una fila de «Tu día» solo cambian lo que se ve en el centro (el circulito de la fila marca hecho).
+  Desmarcar lo último completado vuelve a ello y deshace «Empezar lo siguiente ya» (se recuerda en el dispositivo).
 - Casillas del día: se gana el día con `ajustes.datos.casillas_para_ganar` (9) marcadas.
 - `sw.js` usa «primero la red» sin caché del navegador: los cambios de archivos se ven solos. Sube `VERSION` solo si cambias `sw.js`; al detectarlo, la app se recarga sola una vez.
 - Estilos: `[hidden]` lleva `display: none !important`; no lo quites (si no, `display: grid/flex` anula `hidden`).

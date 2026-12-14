@@ -155,6 +155,11 @@ details ul { margin: 2px 0 6px; padding-left: 18px; font-size: 14px; color: var(
   background: var(--acc); transform: scaleX(0); transform-origin: left;
 }
 .nota-fija { margin-top: 10px; }
+/* Flechas pequeñas a los lados del titular: ver el bloque anterior o el siguiente sin cambiar nada */
+.titulo-fila { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 10px; }
+.titulo-fila .titulo-ahora { flex: 1; width: auto; margin-top: 0; }
+.flecha-mini { width: 36px; height: 36px; color: var(--mute); }
+.flecha-mini:disabled { opacity: .3; cursor: default; }
 .punto-final { color: var(--acc); font-style: normal; }
 .linea { display: block; width: 44%; height: 3px; border-radius: 2px; background: var(--acc); margin: 18px 0 20px; transform-origin: left; }
 .entradilla { font-size: 18px; line-height: 1.45; color: var(--ink2); max-width: 58ch; }
@@ -199,14 +204,26 @@ ol.bloques { list-style: none; margin: 0; padding: 0; display: flex; flex-direct
 }
 .bl-h { width: 44px; flex: none; font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums; }
 .bl.hecho::before { background: var(--line); }
+/* Circulito para marcar hecho; tocar el resto de la fila lo enseña en el centro */
+.bl-check { flex: none; width: 36px; height: 40px; margin-left: -6px; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.bl-c {
+  width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--line2); display: flex; align-items: center; justify-content: center;
+  transition: background-color 180ms var(--curva), border-color 180ms var(--curva);
+}
+.bl-c svg { width: 13px; height: 13px; }
+.bl-check[aria-pressed="true"] .bl-c { background: var(--acc); border-color: var(--acc); }
+.bl-check[aria-pressed="true"] .check { stroke-dashoffset: 0; }
+.bl-check:hover .bl-c { border-color: var(--mute); }
+.bl.viendo { box-shadow: inset 0 0 0 1px var(--line2); }
+.bl.viendo .bl-t { color: var(--hi); }
 .bl.hecho .bl-t, .bl.hecho .bl-h { color: var(--faint); }
 .bl.hecho .bl-t { text-decoration: line-through; text-decoration-color: var(--faint); }
 .bl.actual { background: var(--tint); }
 .bl.actual::before { background: var(--acc); }
 .bl.actual .bl-t { color: var(--hi); font-weight: 500; }
 .bl.actual .bl-h { color: var(--accink); }
-.bl .barra { margin: 4px 6px 8px 56px; background: var(--track); }
-.bl details { margin-left: 56px; }
+.bl .barra { margin: 4px 6px 8px 86px; background: var(--track); }
+.bl details { margin-left: 86px; }
 .bl-txt { margin: 0 0 4px 56px; font-size: 14px; color: var(--ink2); }
 .bl-txt.tenue { color: var(--faint); font-size: 13px; }
 
@@ -422,7 +439,7 @@ dialog::backdrop { background: var(--velo); }
   .tarjeta:hover { transform: translateY(-2px); }
   .boton:not(:disabled):hover, .btn:hover, .pildora:hover, .tres:hover, .seg button:hover, .flecha:hover, .prox:hover { transform: translateY(-1px); }
 }
-.boton:not(:disabled):active, .btn:active, .pildora:active, .tres:active, .seg button:active, .bl-tick:active, .flecha:active, .prox:active, .dia-c:active {
+.boton:not(:disabled):active, .btn:active, .pildora:active, .tres:active, .seg button:active, .bl-tick:active, .bl-check:active, .flecha:active, .prox:active, .dia-c:active {
   transform: translateY(1px) scale(.985); transition-duration: 90ms;
 }
 

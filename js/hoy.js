@@ -13,12 +13,15 @@ const SIGUIENTE = { pendiente: 'en_curso', en_curso: 'hecho', hecho: 'pendiente'
 const INICIALES = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const CLAVE_PAUSA = 'app:pausa';         // la pausa y el descanso solo se recuerdan en este dispositivo
 const CLAVE_DESCANSO = 'app:descanso';
+const CLAVE_ULTIMO = 'app:ultimo-completado';   // para deshacer bien: qué se completó y si se adelantó lo siguiente
 const MARGEN = 120;                       // si lo siguiente empieza en 2 minutos o menos, se salta directamente a ello
 
 // Iconos dibujados con SVG (sin emojis)
 const ICONO_EDITAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 const ICONO_TEL = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z"/></svg>';
 const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path class="check" pathLength="1" d="M4 8.4l2.6 2.6L12 5.6"/></svg>';
+const flechaSVG = d => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const FLECHA_IZQ = flechaSVG('M15 18l-6-6 6-6'), FLECHA_DER = flechaSVG('M9 18l6-6-6-6');
 
 let raiz = null;
 let fecha, dia, foco = '', habitos = [], marcas = {}, llamadas = [], ajustes = {};
@@ -27,6 +30,7 @@ let editandoCasillas = false;
 let verEmpresas = false;
 let recienMarcada = null;       // casilla que se acaba de tachar (para su animación)
 let saliendo = false;           // el titular se está tachando y yéndose: no repintar mientras tanto
+let verId = null;               // bloque que se está mirando con las flechas o desde «Tu día» (null = lo de ahora)
 const abiertos = new Set();     // <details> abiertos (para no cerrarlos al repintar)
 
 export async function montar(el) {
@@ -44,6 +48,7 @@ export async function montar(el) {
 
 export async function refrescar() {
   if (!raiz) return;
+  if (hoyISO() !== fecha) verId = null;   // día nuevo: se vuelve a lo de ahora
   fecha = hoyISO();
   const ds = diaSemana(fecha), lunes = lunesDe(fecha);
   const [filasDia, plantilla, rezos, sem, hab, hd, ll, aj] = await Promise.all([
@@ -145,7 +150,15 @@ function textoEstado(a) {
 // bloque: lo de ahora (o lo primero del día) · libre: lo actual está hecho y sobra tiempo · descanso: descanso elegido
 // proximo: lo actual está hecho y lo siguiente empieza en 2 minutos o menos · fin: hecho y no queda nada · vacio: día sin bloques
 const leerDescanso = () => { try { return JSON.parse(localStorage.getItem(CLAVE_DESCANSO)); } catch { return null; } };
+// ver: un bloque que se mira con las flechas o tocándolo en «Tu día» (no cambia nada)
 function vistaCentro() {
+  const v = vistaEnVivo();
+  if (!verId) return v;
+  const b = dia.bloques.find(x => x.id === verId);
+  if (!b || (v.tipo === 'bloque' && v.a.b.id === verId)) { verId = null; return v; }   // mirar lo de ahora = volver a ahora
+  return { tipo: 'ver', a: v.a, b };
+}
+function vistaEnVivo() {
   const a = infoAhora();
   if (!a) return { tipo: 'vacio', a };
   if (a.modo === 'antes' || !dia.hechos[a.b.id]) return { tipo: 'bloque', a };
@@ -156,12 +169,30 @@ function vistaCentro() {
   const d = leerDescanso();
   return { tipo: d?.fecha === fecha && d.id === sig.id ? 'descanso' : 'libre', a, sig, falta };
 }
-const claveVista = v => `${v.tipo}|${v.a?.b.id ?? ''}|${v.sig?.id ?? ''}`;
+const claveVista = v => `${v.tipo}|${v.a?.b.id ?? ''}|${v.sig?.id ?? ''}|${v.b?.id ?? ''}`;
+
+// Posición del bloque central en la lista (x,5 = entre dos bloques: «Hecho», «Descanso»…) para las flechas ‹ ›
+function posicionCentro(v) {
+  const i = id => dia.bloques.findIndex(b => b.id === id);
+  if (v.tipo === 'ver') return i(v.b.id);
+  if (v.tipo === 'bloque') return Math.max(0, v.a.idx);
+  if (v.tipo === 'proximo') return i(v.sig.id);
+  return v.a.idx + 0.5;
+}
+const anteriorDe = v => Math.ceil(posicionCentro(v)) - 1;
+const siguienteDe = v => Math.floor(posicionCentro(v)) + 1;
+
+const leerUltimo = () => { try { return JSON.parse(localStorage.getItem(CLAVE_ULTIMO)); } catch { return null; } };
 const mmss = s => { s = Math.max(0, Math.floor(s)); return `${dos(Math.floor(s / 60))}:${dos(s % 60)}`; };
 const minutosTexto = s => { const m = Math.floor(s / 60); return `${m} ${m === 1 ? 'minuto' : 'minutos'}`; };
 
 function textoVista(v) {
   switch (v.tipo) {
+    case 'ver': {
+      const s = segundosAhora(), ini = minutos(v.b.hora) * 60, f = finDe(v.b), fin = f ? minutos(f) * 60 : null;
+      const cuando = s < ini ? `empieza en ${hms(ini - s)}` : fin !== null && s >= fin ? 'ya pasó' : 'es ahora';
+      return `Viendo · ${cuando}${dia.hechos[v.b.id] ? ' · hecho' : ''}`;
+    }
     case 'bloque': return textoEstado(v.a);
     case 'libre': return `Hecho · lo siguiente a las ${v.sig.hora}`;
     case 'descanso': return `Descanso · quedan ${hms(v.falta)}`;
@@ -291,6 +322,12 @@ function centro(v) {
       frase = fraseBloque(sig, finDe(sig), true);
       botones = botonCompletar(sig, false);
       break;
+    case 'ver': {
+      titulo = v.b.titulo;
+      frase = fraseBloque(v.b, finDe(v.b), false);
+      botones = `${botonCompletar(v.b, dia.hechos[v.b.id])}<button type="button" class="boton" data-acc="volver">Volver a ahora</button>`;
+      break;
+    }
     case 'fin':
       titulo = 'Hecho';
       frase = 'Era lo último de hoy.';
@@ -302,7 +339,11 @@ function centro(v) {
   return `<section class="centro" aria-label="Ahora">
     <div class="foco-centro ap" style="grid-area:centro">
       <p class="estado-ahora"><span class="punto" aria-hidden="true"></span><span id="cuenta">${textoVista(v)}</span></p>
-      <h1 class="titulo-ahora" aria-label="${esc(titulo)}"><span class="titulo-texto" aria-hidden="true">${letras}<span class="letra punto-final" style="--l:${Array.from(titulo).length}">.</span></span></h1>
+      <div class="titulo-fila">
+        ${v.tipo === 'vacio' ? '' : `<button type="button" class="flecha flecha-mini" data-acc="mirar" data-i="${anteriorDe(v)}" aria-label="Bloque anterior" ${anteriorDe(v) < 0 ? 'disabled' : ''}>${FLECHA_IZQ}</button>`}
+        <h1 class="titulo-ahora" aria-label="${esc(titulo)}"><span class="titulo-texto" aria-hidden="true">${letras}<span class="letra punto-final" style="--l:${Array.from(titulo).length}">.</span></span></h1>
+        ${v.tipo === 'vacio' ? '' : `<button type="button" class="flecha flecha-mini" data-acc="mirar" data-i="${siguienteDe(v)}" aria-label="Bloque siguiente" ${siguienteDe(v) >= dia.bloques.length ? 'disabled' : ''}>${FLECHA_DER}</button>`}
+      </div>
       <span class="linea" aria-hidden="true"></span>
       <p class="entradilla">${frase} Foco de la semana: <button type="button" class="foco-enl${foco ? '' : ' vacio'}" data-acc="editar-foco">${foco ? esc(foco) : 'toca para escribirlo'}</button></p>
       <div class="botones">${botones}</div>
@@ -323,9 +364,10 @@ function tuDia(a) {
     const det = b.detalles.length || b.motivo
       ? `<details data-det="${esc(b.id)}"${abiertos.has(b.id) ? ' open' : ''}><summary>Detalles</summary>
           ${b.detalles.length ? `<ul>${b.detalles.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}${b.motivo ? `<p class="motivo">${esc(b.motivo)}</p>` : ''}</details>` : '';
-    return `<li class="bl${hecho ? ' hecho' : ''}${actual ? ' actual' : ''}">
+    return `<li class="bl${hecho ? ' hecho' : ''}${actual ? ' actual' : ''}${b.id === verId ? ' viendo' : ''}">
       <div class="bl-fila">
-        <button type="button" class="bl-tick" data-acc="hecho" data-id="${esc(b.id)}" aria-pressed="${hecho}">
+        <button type="button" class="bl-check" data-acc="hecho" data-id="${esc(b.id)}" aria-pressed="${hecho}" aria-label="${hecho ? 'Desmarcar' : 'Marcar como hecho'}: ${esc(b.titulo)}"><span class="bl-c">${CHECK}</span></button>
+        <button type="button" class="bl-tick" data-acc="ver" data-id="${esc(b.id)}" aria-label="Ver en el centro: ${esc(b.titulo)}">
           <span class="bl-h">${esc(b.hora)}</span><span class="bl-t">${esc(b.titulo)}</span>
         </button>
         ${botonEditar('editar-bloque', `data-id="${esc(b.id)}"`, 'Editar ' + b.titulo)}
@@ -485,10 +527,46 @@ function tarjetaLlamadas() {
 function alternarHecho(id) {
   const v = vistaCentro();
   const enCentro = (v.tipo === 'bloque' && v.a.modo !== 'antes' && v.a.b.id === id) || (v.tipo === 'proximo' && v.sig.id === id);
-  const tachando = !dia.hechos[id];
-  if (dia.hechos[id]) delete dia.hechos[id]; else dia.hechos[id] = true;
-  guardar('dias', { fecha, hechos: { ...dia.hechos } });
-  if (enCentro && tachando) salirYPintar(); else pintar();
+  const esBloque = dia.bloques.some(b => b.id === id);
+  if (!dia.hechos[id]) {   // tachar
+    dia.hechos[id] = true;
+    guardar('dias', { fecha, hechos: { ...dia.hechos } });
+    if (esBloque) localStorage.setItem(CLAVE_ULTIMO, JSON.stringify({ fecha, id }));
+    if (enCentro) salirYPintar(); else pintar();
+    return;
+  }
+  // desmarcar
+  delete dia.hechos[id];
+  const u = leerUltimo();
+  if (!esBloque || u?.fecha !== fecha || u.id !== id) { guardar('dias', { fecha, hechos: { ...dia.hechos } }); pintar(); return; }
+  // Es el que acabas de completar: si se había adelantado lo siguiente, vuelve a su hora de antes
+  localStorage.removeItem(CLAVE_ULTIMO);
+  let movido = false;
+  if (u.adelanto) {
+    const ad = u.adelanto;
+    dia.bloques = dia.bloques.map(b => {
+      if (b.id === ad.sigId && b.hora === ad.nuevaHora) { movido = true; return { ...b, hora: ad.hora }; }
+      if (b.id === id && ad.recortado) return { ...b, hasta: ad.hasta };
+      return b;
+    });
+  }
+  // El bloque central vuelve a él (en vivo si es lo de ahora; si no, mirándolo)
+  verId = null;
+  const w = vistaCentro();
+  if (!(w.tipo === 'bloque' && w.a.b.id === id)) verId = id;
+  if (movido) guardarBloques(); else { guardar('dias', { fecha, hechos: { ...dia.hechos } }); pintar(); }
+  entradaCentro(raiz);
+}
+
+// Enseñar un bloque en el centro sin cambiar nada (null = volver a lo de ahora)
+function mirar(id, desdeTuDia = false) {
+  verId = id;
+  pintar();
+  entradaCentro(raiz);
+  if (desdeTuDia) {   // en el móvil el centro está arriba: se sube hasta él si no se ve
+    const c = raiz.querySelector('.centro');
+    if (c && c.getBoundingClientRect().top < 0) c.scrollIntoView({ block: 'start', behavior: sinMovimiento() ? 'auto' : 'smooth' });
+  }
 }
 
 // Al tachar lo del centro: el titular se tacha con la línea cereza y sube desapareciendo; luego entra lo nuevo
@@ -506,8 +584,12 @@ function adelantarSiguiente() {
   const v = vistaCentro();
   if (!['libre', 'descanso'].includes(v.tipo) || horaFija(v.sig)) return;
   const ahora = aHora(minutosAhora());
+  const recortado = !!(v.a.b.hasta && minutos(v.a.b.hasta) > minutos(ahora));
+  // Se apunta cómo estaba, para devolverlo a su hora si desmarcas lo que acababas de completar
+  localStorage.setItem(CLAVE_ULTIMO, JSON.stringify({ fecha, id: v.a.b.id,
+    adelanto: { sigId: v.sig.id, hora: v.sig.hora, nuevaHora: ahora, recortado, hasta: v.a.b.hasta ?? null } }));
   dia.bloques = dia.bloques.map(b => b.id === v.sig.id ? { ...b, hora: ahora }
-    : b.id === v.a.b.id && b.hasta && minutos(b.hasta) > minutos(ahora) ? { ...b, hasta: ahora } : b);
+    : b.id === v.a.b.id && recortado ? { ...b, hasta: ahora } : b);
   localStorage.removeItem(CLAVE_DESCANSO);
   guardarBloques();
   entradaCentro(raiz);
@@ -546,6 +628,9 @@ function alHacerClic(e) {
     case 'adelantar': adelantarSiguiente(); break;
     case 'descanso': alternarDescanso(true); break;
     case 'fin-descanso': alternarDescanso(false); break;
+    case 'mirar': mirar(dia.bloques[Number(el.dataset.i)]?.id ?? null); break;
+    case 'ver': mirar(id, true); break;
+    case 'volver': mirar(null); break;
     case 'casillas-de': verCasillasDe = Number(el.dataset.v); pintar(); break;
     case 'editar-casillas': editandoCasillas = !editandoCasillas; pintar(); break;
     case 'casilla': {
