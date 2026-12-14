@@ -149,6 +149,12 @@ details ul { margin: 2px 0 6px; padding-left: 18px; font-size: 14px; color: var(
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: .06em .12em .1em 0;
 }
 .letra { display: inline-block; }
+.titulo-texto { position: relative; display: inline-block; }
+.titulo-texto::after {   /* la línea cereza que tacha el titular al completar */
+  content: ""; position: absolute; left: 0; right: 0; top: 54%; height: max(3px, .045em); border-radius: 2px;
+  background: var(--acc); transform: scaleX(0); transform-origin: left;
+}
+.nota-fija { margin-top: 10px; }
 .punto-final { color: var(--acc); font-style: normal; }
 .linea { display: block; width: 44%; height: 3px; border-radius: 2px; background: var(--acc); margin: 18px 0 20px; transform-origin: left; }
 .entradilla { font-size: 18px; line-height: 1.45; color: var(--ink2); max-width: 58ch; }
@@ -395,6 +401,16 @@ dialog::backdrop { background: var(--velo); }
 .entrando .letra { animation: aparecer 500ms var(--curva-entrada) both; animation-delay: calc(var(--inicio-titulo, 0ms) + var(--l, 0) * 35ms); }
 .entrando .linea { animation: dibujar-linea 600ms var(--curva-entrada) both; animation-delay: var(--fin-titulo, 0ms); }
 .entrando .graf-linea { animation: trazar 900ms var(--curva-entrada) both; animation-delay: 700ms; }
+
+/* Al tachar el bloque del centro: la línea lo tacha (300 ms) y el titular sube desapareciendo */
+@keyframes salir { to { opacity: 0; transform: translateY(-28px); filter: blur(4px); } }
+.tachando .titulo-texto::after { transform: scaleX(1); transition: transform 300ms var(--curva); }
+.tachando .titulo-ahora { animation: salir 380ms var(--curva-entrada) 300ms both; }
+.tachando > :not(.titulo-ahora) { animation: salir 380ms var(--curva-entrada) 300ms both; }
+/* Lo nuevo entra solo en el bloque central */
+.foco-centro.entra > :not(.titulo-ahora) { animation: aparecer 500ms var(--curva-entrada) 120ms both; }
+.foco-centro.entra .letra { animation: aparecer 500ms var(--curva-entrada) both; animation-delay: calc(var(--inicio-titulo, 0ms) + var(--l, 0) * 35ms); }
+.foco-centro.entra > .linea { animation: dibujar-linea 600ms var(--curva-entrada) both; animation-delay: var(--fin-titulo, 0ms); }
 
 /* Casilla al tacharla: el check se dibuja y un anillo cereza se expande y desaparece */
 .pildora.recien .check { animation: dibujar-check 180ms var(--curva) both; }

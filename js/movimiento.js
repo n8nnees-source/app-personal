@@ -24,6 +24,20 @@ export function entrada(raiz) {
   setTimeout(() => raiz.classList.remove('entrando'), total);
 }
 
+// Cuando el bloque central cambia (tachar, descanso, lo siguiente…), solo él vuelve a entrar:
+// el resto de la página se queda quieto.
+export function entradaCentro(raiz) {
+  if (sinMovimiento()) return;
+  const fc = raiz.querySelector('.foco-centro');
+  if (!fc) return;
+  const letras = fc.querySelectorAll('.letra').length, inicio = 80;
+  const fin = inicio + letras * POR_LETRA + DURACION;
+  fc.style.setProperty('--inicio-titulo', inicio + 'ms');
+  fc.style.setProperty('--fin-titulo', fin + 'ms');
+  fc.classList.add('entra');
+  setTimeout(() => fc.classList.remove('entra'), fin + 700);
+}
+
 // Las cifras [data-contar] cuentan de 0 a su valor con una curva que frena al final
 function contarCifras(raiz) {
   for (const el of raiz.querySelectorAll('[data-contar]')) {
