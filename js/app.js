@@ -1,11 +1,13 @@
 // Arranque: sesión, pestañas y aviso de guardado.
 import { configurado, sesion, iniciarSesion, cerrarSesion, alCerrarSesion, alCambiarEstado, enviarCola } from './datos.js';
 import * as hoy from './hoy.js';
+import * as calendario from './calendario.js';
 import { MESES_CORTOS } from './fechas.js';
 
 // Cada pestaña: su módulo (o null si llega en una fase posterior)
 const PESTANAS = {
   hoy: { mod: hoy },
+  calendario: { mod: calendario },
   semana: { mod: null, fase: 2 },
   objetivos: { mod: null, fase: 3 },
   plan: { mod: null, fase: 2 },

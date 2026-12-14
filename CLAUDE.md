@@ -23,7 +23,7 @@ Antes de cada `git push`, busca textos personales en la carpeta.
 ## Estructura
 - `index.html`, `css/estilos.css`, `manifest.json`, `sw.js` (service worker: caché para abrir sin conexión), `iconos/`
 - `js/config.js` URL y clave publishable (pública por diseño) · `js/datos.js` única capa que habla con Supabase
-- `js/fechas.js` fechas · `js/app.js` arranque y pestañas · `js/hoy.js`, `js/semana.js`, `js/objetivos.js`, `js/plan.js`, `js/progreso.js`
+- `js/fechas.js` fechas · `js/app.js` arranque y pestañas · `js/hoy.js`, `js/calendario.js`, `js/semana.js`, `js/objetivos.js`, `js/plan.js`, `js/progreso.js`
 - `supabase/esquema.sql` estructura de tablas y RLS (sin filas)
 - `servidor.ps1` servidor local: `powershell -ExecutionPolicy Bypass -File servidor.ps1` → http://localhost:8000
 
@@ -48,6 +48,8 @@ Como SQL directo no tiene sesión, pon siempre `user_id` a mano.
 
 Tabla `dias` (clave `user_id` + `fecha`): `bloques` jsonb, `hechos` jsonb `{"id": true}` (bloques y comidas), `comidas` jsonb, `nota` text,
 `tres` jsonb («Las 3 de hoy», máximo 3): `[{"texto":"…","estado":"pendiente","hecho":false}]` (`estado`: `pendiente` | `en_curso` | `hecho`).
+Tabla `eventos` (clave `user_id` + `id`, pestaña Calendario): `fecha` date, `hora`/`hasta` time o `null` (= todo el día), `titulo`, `notas`,
+`tipo`: `examen` | `entrega` | `cita` | `cancelado` | `otro`. Los exámenes salen con cuenta atrás en «Próximas dos semanas».
 Tabla `semanas` (clave `user_id` + `lunes`, siempre un lunes): `foco` text («Foco de la semana»).
 Tabla `plantillas` (clave `user_id` + `dia_semana`, 1 = lunes … 7 = domingo): `bloques`, `comidas`.
 Bloque: `{"id":"b1","hora":"10:50","hasta":"12:35","tipo":"tu","titulo":"Gimnasio: Pierna B","detalles":["…"],"motivo":"…"}`

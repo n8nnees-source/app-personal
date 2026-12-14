@@ -55,7 +55,7 @@ nav.pestanas {
 }
 nav.pestanas button {
   flex: 1; height: var(--nav); border: 0; background: none; cursor: pointer; position: relative;
-  color: var(--mute); font: 500 13px var(--sans);
+  color: var(--mute); font: 500 12px var(--sans); padding: 0 2px;
 }
 nav.pestanas button::after {
   content: ""; position: absolute; left: 30%; right: 30%; bottom: 12px; height: 2px; border-radius: 1px;
@@ -268,6 +268,98 @@ ol.bloques { list-style: none; margin: 0; padding: 0; display: flex; flex-direct
 .rs button[aria-pressed="true"] { background: var(--tint); border-color: var(--track); color: var(--accink); }
 .guion { background: var(--surf2); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--ink2); }
 
+/* ---------- Calendario ---------- */
+.calendario { display: flex; flex-direction: column; gap: 16px; }
+.cal-cab { position: relative; isolation: isolate; padding: 12px 0 4px; }
+.cal-cab::before {   /* el mismo resplandor fijo que en Hoy */
+  content: ""; position: absolute; z-index: -1; left: 25%; top: 55%; width: 70%; height: 140%;
+  transform: translate(-50%, -50%); background: radial-gradient(closest-side, var(--glow), transparent); pointer-events: none;
+}
+.cal-cab-fila { display: flex; flex-direction: column; gap: 14px; }
+.cal-cab .titulo-ahora { text-align: left; padding-left: 0; }
+.cal-titulo { flex: 1; min-width: 0; }
+.cal-cab .linea { margin: 16px 0 4px; transform-origin: left; }
+.mes-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.flecha {
+  width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1px solid var(--line2); background: transparent;
+  color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.flecha:hover { color: var(--hi); border-color: var(--mute); }
+.anio { font: 400 26px/1 var(--serif); color: var(--mute); min-width: 2.6em; text-align: center; font-variant-numeric: tabular-nums; }
+.cal-rejilla, .cal-izq { display: flex; flex-direction: column; gap: 16px; }
+@media (min-width: 900px) {
+  .cal-cab-fila { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 24px; }
+  .mes-nav { flex: none; padding-bottom: 34px; }
+}
+@media (min-width: 1100px) { .cal-rejilla { display: grid; grid-template-columns: minmax(0, 1fr) 400px; align-items: start; } }
+
+/* Mes: en el móvil, puntos de color; desde 700 px, los eventos escritos */
+.semana-h, .mes-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.semana-h { font-size: 13px; color: var(--faint); text-align: center; }
+.dia-c {
+  min-height: 54px; padding: 6px 2px; border-radius: 10px; border: 1px solid transparent; background: var(--surf2);
+  color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; font: 400 14px var(--sans); text-align: left;
+}
+.dia-n { width: 26px; height: 26px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-variant-numeric: tabular-nums; }
+.dia-c.fuera { background: transparent; color: var(--faint); }
+.dia-c.es-hoy .dia-n { background: var(--acc); color: var(--onacc); }
+.dia-c[aria-pressed="true"] { background: var(--tint); border-color: var(--track); }
+.dia-c:hover { border-color: var(--line2); }
+.chips { display: none; }
+.puntos { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; }
+.puntos i, .leyenda i.t-examen, .leyenda i.t-entrega, .leyenda i.t-cita, .leyenda i.t-cancelado { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--mute); }
+.puntos i.t-examen, .leyenda i.t-examen { background: var(--acc); }
+.puntos i.t-entrega, .leyenda i.t-entrega { background: transparent; box-shadow: inset 0 0 0 1.5px var(--acc); }
+.puntos i.t-cancelado, .leyenda i.t-cancelado { background: transparent; box-shadow: inset 0 0 0 1.5px var(--faint); }
+.leyenda .tachado { text-decoration: line-through; }
+@media (min-width: 700px) {
+  .dia-c { min-height: 108px; align-items: stretch; padding: 8px; }
+  .dia-n { width: 24px; height: 24px; font-size: 13px; }
+  .chips { display: flex; flex-direction: column; gap: 3px; }
+  .puntos { display: none; }
+}
+.chip {
+  display: block; font-size: 13px; line-height: 1.35; padding: 1px 6px; border-radius: 6px; border: 1px solid transparent;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--line); color: var(--ink2);
+}
+.chip.t-examen { background: var(--acc); color: var(--onacc); }
+.chip.t-entrega { background: transparent; border-color: var(--acc); color: var(--accink); }
+.chip.t-cancelado { background: transparent; color: var(--faint); text-decoration: line-through; }
+.mas { font-size: 13px; color: var(--mute); padding-left: 6px; }
+
+/* Lo del día elegido */
+.eventos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ev { position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 10px 4px 10px 14px; border-radius: 10px; }
+.ev::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 2px; background: var(--line2); }
+.ev.t-examen::before { background: var(--acc); }
+.ev.t-entrega::before { background: transparent; box-shadow: inset 0 0 0 1px var(--acc); }
+.ev-hora { width: 92px; flex: none; font-size: 13px; color: var(--mute); padding-top: 2px; font-variant-numeric: tabular-nums; }
+.ev-cuerpo { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.ev-t { color: var(--hi); font-weight: 500; }
+.ev.t-cancelado .ev-t { color: var(--faint); font-weight: 400; text-decoration: line-through; }
+.ev-notas { font-size: 14px; color: var(--ink2); white-space: pre-line; }
+.tipo-pill { font-size: 13px; padding: 1px 10px; border-radius: 999px; border: 1px solid var(--line2); color: var(--mute); }
+.tipo-pill.t-examen { background: var(--acc); border-color: var(--acc); color: var(--onacc); }
+.tipo-pill.t-entrega { border-color: var(--acc); color: var(--accink); }
+.tipo-pill.t-cancelado { color: var(--faint); }
+
+/* Próximas dos semanas */
+.proximas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.prox {
+  width: 100%; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  padding: 10px 8px; border: 0; border-radius: 10px; background: none; text-align: left; cursor: pointer; color: var(--ink); font: 400 15px var(--sans);
+}
+.prox:hover { background: var(--surf2); }
+.prox-f { display: flex; flex-direction: column; align-items: center; }
+.prox-f b { font: 400 28px/1 var(--serif); color: var(--hi); }
+.prox-f span { font-size: 13px; color: var(--mute); margin-top: 2px; }
+.prox-c { display: flex; flex-direction: column; min-width: 0; }
+.prox-t { overflow-wrap: anywhere; }
+.prox.t-examen .prox-t { color: var(--hi); font-weight: 500; }
+.prox.t-entrega .prox-t { color: var(--accink); }
+.prox.t-cancelado .prox-t { color: var(--faint); text-decoration: line-through; }
+.faltan { font-size: 13px; color: var(--accink); background: var(--tint); border: 1px solid var(--track); padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+
 /* ---------- Otras pestañas (aún por hacer) ---------- */
 .titulo-pestana { font: italic 400 56px/.92 var(--serif); letter-spacing: -1.5px; padding: 8px 0 12px; }
 @media (min-width: 900px) { .titulo-pestana { font-size: 84px; letter-spacing: -2.4px; } }
@@ -309,12 +401,12 @@ dialog::backdrop { background: var(--velo); }
 .pildora.recien .onda { animation: onda 400ms var(--curva) both; }
 
 /* Al pasar el ratón: las tarjetas suben 2 px y los botones 1 px; al pulsar bajan y se encogen un poco */
-.tarjeta, .boton, .btn, .pildora, .tres, .seg button { transition: transform 180ms var(--curva); }
+.tarjeta, .boton, .btn, .pildora, .tres, .seg button, .flecha, .prox { transition: transform 180ms var(--curva); }
 @media (hover: hover) {
   .tarjeta:hover { transform: translateY(-2px); }
-  .boton:not(:disabled):hover, .btn:hover, .pildora:hover, .tres:hover, .seg button:hover { transform: translateY(-1px); }
+  .boton:not(:disabled):hover, .btn:hover, .pildora:hover, .tres:hover, .seg button:hover, .flecha:hover, .prox:hover { transform: translateY(-1px); }
 }
-.boton:not(:disabled):active, .btn:active, .pildora:active, .tres:active, .seg button:active, .bl-tick:active {
+.boton:not(:disabled):active, .btn:active, .pildora:active, .tres:active, .seg button:active, .bl-tick:active, .flecha:active, .prox:active, .dia-c:active {
   transform: translateY(1px) scale(.985); transition-duration: 90ms;
 }
 

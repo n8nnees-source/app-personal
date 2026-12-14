@@ -98,6 +98,20 @@ create table public.llamadas (
   primary key (user_id, id)
 );
 
+-- Calendario: exámenes, entregas, citas… (hora y hasta pueden ir vacías: «todo el día»)
+create table public.eventos (
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  id      text not null,
+  fecha   date not null,
+  hora    time,
+  hasta   time,
+  titulo  text not null,
+  tipo    text not null default 'otro' check (tipo in ('examen','entrega','cita','cancelado','otro')),
+  notas   text not null default '',
+  actualizado timestamptz not null default now(),
+  primary key (user_id, id)
+);
+
 -- Ajustes sueltos (guion de llamadas, meta semanal, límites del móvil…)
 create table public.ajustes (
   user_id uuid primary key default auth.uid() references auth.users on delete cascade,
@@ -108,7 +122,7 @@ create table public.ajustes (
 do $$
 declare t text;
 begin
-  foreach t in array array['plantillas','dias','semanas','habitos','habitos_dia','objetivos','pesos','plan_secciones','llamadas','ajustes'] loop
+  foreach t in array array['plantillas','dias','semanas','habitos','habitos_dia','objetivos','pesos','plan_secciones','llamadas','eventos','ajustes'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('create policy "solo_mis_filas" on public.%I for all to authenticated
                     using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()))', t);
