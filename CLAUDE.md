@@ -24,6 +24,7 @@ Antes de cada `git push`, busca textos personales en la carpeta.
 - `index.html`, `css/estilos.css`, `manifest.json`, `sw.js` (service worker: caché para abrir sin conexión), `iconos/`
 - `js/config.js` URL y clave publishable (pública por diseño) · `js/datos.js` única capa que habla con Supabase
 - `js/fechas.js` fechas · `js/app.js` arranque y pestañas · `js/hoy.js`, `js/calendario.js`, `js/semana.js`, `js/objetivos.js`, `js/plan.js`, `js/progreso.js`
+- `js/resumen.js` plan de cualquier día y «lo importante» · `js/grafica.js` gráficas SVG · `js/ui.js` utilidades de pantalla
 - `supabase/esquema.sql` estructura de tablas y RLS (sin filas)
 - `servidor.ps1` servidor local: `powershell -ExecutionPolicy Bypass -File servidor.ps1` → http://localhost:8000
 
@@ -93,6 +94,16 @@ select user_id, date '2026-12-14', bloques, comidas from plantillas
 where user_id = '<uid>' and dia_semana = extract(isodow from date '2026-12-14')
 on conflict (user_id, fecha) do nothing;
 ```
+Tabla `objetivos` (clave `user_id` + `id`): `area` (`fisico` | `negocio` | `estudios` | `habitos` salen siempre en Objetivos; `semana` = objetivos
+de la semana, salen en Semana si `fecha_limite` cae en esa semana: pon el domingo), `tipo` (`casilla` | `contador` | `peso`), `texto`,
+`meta` (cifra o kilos), `paso` (lo que suma cada +), `unidad`, `cuenta`, `fecha_limite`, `hecho_el` (fecha o null), `orden`.
+Tabla `plan_secciones` (clave `user_id` + `id`): `tipo` (`dieta` sale en Plan › Comidas; `entreno` en Plan › Entreno), `titulo`, `contenido`
+(texto; las líneas que empiezan por «- » salen como lista), `orden`.
+Tabla `rutinas` (clave `user_id` + `id`): `nombre` (si sale en el título de un bloque de hoy, Plan marca «Hoy toca»), `notas`, `orden`,
+`ejercicios` `[{"nombre":"…","series":4,"reps":"6-8","descanso":"2 min","notas":null}]`.
+Tabla `entrenos` (clave `user_id` + `id`, para Hevy): `fecha`, `rutina`, `ejercicios` `[{"nombre":"…","series":[{"kg":60,"reps":8}]}]`.
+Tabla `pesos` (clave `user_id` + `fecha`): `kg` (30–250).
+
 Añadir un bloque al final: `update dias set bloques = bloques || '[{…}]'::jsonb, actualizado = now() where user_id = '<uid>' and fecha = '…';`
 No borres bloques marcados como hechos (`hechos`) sin avisar al usuario.
 

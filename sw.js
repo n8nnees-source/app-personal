@@ -4,11 +4,12 @@
 // - Librerías externas con versión fija (Supabase, letras): «primero la copia guardada», no cambian.
 // Los datos (Supabase) NO pasan por aquí: van siempre directos.
 // VERSION solo hace falta subirla si cambias ESTE archivo; los demás se actualizan solos.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = 'mi-app-' + VERSION;
 const ARCHIVOS = [
   './', './index.html', './manifest.json', './css/estilos.css',
-  './js/app.js', './js/config.js', './js/datos.js', './js/fechas.js', './js/ui.js', './js/hoy.js',
+  './js/app.js', './js/config.js', './js/datos.js', './js/fechas.js', './js/ui.js', './js/hoy.js', './js/calendario.js',
+  './js/movimiento.js', './js/resumen.js', './js/grafica.js', './js/semana.js', './js/objetivos.js', './js/plan.js', './js/progreso.js',
   './iconos/icono-192.png', './iconos/icono-180.png',
 ];
 const EXTERNOS = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];

@@ -66,3 +66,6 @@ export async function planes(desde, hasta) {
 // Estado de un bloque en «hechos»: true = hecho, "saltado" = no lo voy a hacer
 export const estaHecho = (hechos, id) => hechos?.[id] === true;
 export const estaSaltado = (hechos, id) => hechos?.[id] === 'saltado';
+
+// Casillas: se gana el día con el 80 % de las casillas activas, redondeando hacia arriba
+export const paraGanar = nActivas => Math.max(1, Math.ceil(nActivas * 0.8));

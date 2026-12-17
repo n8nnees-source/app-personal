@@ -11,7 +11,7 @@ const sb = configurado ? createClient(SUPABASE_URL, SUPABASE_CLAVE) : null;
 const CLAVES = {
   plantillas: ['dia_semana'], dias: ['fecha'], semanas: ['lunes'], habitos: ['id'], habitos_dia: ['fecha'],
   objetivos: ['id'], pesos: ['fecha'], plan_secciones: ['id'], llamadas: ['id'], eventos: ['id'], rezos: ['fecha'], ajustes: [],
-  rutinas: ['id'], salud: ['fecha'],
+  rutinas: ['id'], entrenos: ['id'], salud: ['fecha'],
 };
 
 let uid = null;

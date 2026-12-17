@@ -65,3 +65,27 @@ export function abrirFormulario({ titulo, campos, alGuardar, alBorrar }) {
   });
   dlg.showModal();
 }
+
+// Cabecera grande de una pestaña (como la del Calendario): estado pequeño arriba, título con punto cereza y línea.
+// estado y derecha ya vienen en HTML (escapados por quien llama).
+export function cabeceraGrande(titulo, estado, derecha = '') {
+  const letras = Array.from(titulo).map((c, i) => c === ' ' ? ' ' : `<span class="letra" style="--l:${i}">${esc(c)}</span>`).join('');
+  return `<header class="cal-cab ap">
+    <p class="estado-ahora"><span class="punto" aria-hidden="true"></span><span>${estado}</span></p>
+    <div class="cal-cab-fila">
+      <div class="cal-titulo">
+        <h1 class="titulo-ahora" aria-label="${esc(titulo)}"><span aria-hidden="true">${letras}<span class="letra punto-final" style="--l:${Array.from(titulo).length}">.</span></span></h1>
+        <span class="linea" aria-hidden="true"></span>
+      </div>
+      ${derecha ? `<div class="mes-nav">${derecha}</div>` : ''}
+    </div>
+  </header>`;
+}
+
+// Abrir la pestaña Hoy en un día concreto (lo escucha app.js)
+export const irADia = fecha => window.dispatchEvent(new CustomEvent('ir-dia', { detail: fecha }));
+
+export const ICONO_EDITAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+export const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path class="check" pathLength="1" d="M4 8.4l2.6 2.6L12 5.6"/></svg>';
+export const flechaSVG = d => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+export const FLECHA_IZQ = 'M15 18l-6-6 6-6', FLECHA_DER = 'M9 18l6-6-6-6';

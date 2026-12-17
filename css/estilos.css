@@ -429,9 +429,84 @@ ol.resumen li { display: flex; align-items: baseline; gap: 12px; }
 .prox.t-cancelado .prox-t { color: var(--faint); text-decoration: line-through; }
 .faltan { font-size: 13px; color: var(--accink); background: var(--tint); border: 1px solid var(--track); padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
 
-/* ---------- Otras pestañas (aún por hacer) ---------- */
-.titulo-pestana { font: italic 400 56px/.92 var(--serif); letter-spacing: -1.5px; padding: 8px 0 12px; }
-@media (min-width: 900px) { .titulo-pestana { font-size: 84px; letter-spacing: -2.4px; } }
+/* ---------- Semana, Objetivos, Plan y Progreso ---------- */
+.pagina { display: flex; flex-direction: column; gap: 16px; }
+.rejilla-2, .col, .rejilla-areas { display: flex; flex-direction: column; gap: 16px; }
+@media (min-width: 900px) {
+  .rejilla-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .rejilla-areas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+.fila-der { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Objetivos (Semana y Objetivos) */
+.objs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.obj { display: flex; align-items: center; gap: 6px; min-height: 44px; }
+.obj .bl-check { margin-left: -8px; }
+.obj-t { flex: 1; color: var(--ink); }
+.obj-cuerpo { flex: 1; display: flex; flex-direction: column; gap: 4px; padding: 6px 0; }
+.obj-cuerpo .barra { max-width: 220px; }
+.obj.hecho .obj-t { color: var(--faint); text-decoration: line-through; }
+.obj-cont { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.obj-cont b { font-weight: 500; font-size: 14px; color: var(--hi); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mini {
+  width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line2); background: none; color: var(--ink);
+  font: 400 18px/1 var(--sans); cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+}
+.mini:hover { border-color: var(--mute); }
+.resumen-obj { display: flex; flex-direction: column; gap: 16px; }
+@media (min-width: 700px) { .resumen-obj { display: grid; grid-template-columns: 200px minmax(0, 1fr); align-items: center; gap: 24px; } }
+.areas-barras { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.areas-barras li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 8.5em; gap: 12px; align-items: center; font-size: 14px; }
+.areas-barras .etiqueta { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Los 7 días */
+.sem-dias { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.sem-dia {
+  width: 100%; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: start;
+  padding: 10px 8px; border: 0; border-radius: 10px; background: none; text-align: left; cursor: pointer; color: var(--ink); font: 400 15px var(--sans);
+}
+.sem-dia:hover { background: var(--surf2); }
+.sem-dia.es-hoy { background: var(--tint); }
+.sem-dia.pasado .sem-f b { color: var(--mute); }
+.sem-f { display: flex; flex-direction: column; align-items: center; }
+.sem-f b { font: 400 26px/1 var(--serif); color: var(--hi); font-variant-numeric: tabular-nums; }
+.sem-f span { font-size: 12px; color: var(--mute); }
+.sem-dia.es-hoy .sem-f span { color: var(--accink); }
+.sem-c { display: flex; flex-direction: column; gap: 4px; padding-top: 2px; }
+.sem-l { display: flex; align-items: baseline; gap: 8px; }
+.sem-l .bl-h { width: auto; }
+.sem-l.hecho { color: var(--faint); text-decoration: line-through; }
+.sem-l.saltado { color: var(--faint); }
+.sem-n { font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums; padding-top: 4px; }
+.tipo-pill.hecho { text-decoration: line-through; opacity: .6; }
+
+/* Plan */
+.texto-plan { display: flex; flex-direction: column; gap: 8px; color: var(--ink2); }
+.texto-plan ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.rutina.hoy-toca { border-color: var(--track); }
+.ejercicios { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; }
+.ejercicios li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.ejercicios li:first-child { border-top: 0; }
+.ej-n { color: var(--ink); }
+.ej-s { color: var(--mute); font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; }
+.ej-notas { grid-column: 1 / -1; font-size: 13px; color: var(--faint); }
+
+/* Progreso */
+.cifras-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 6px; }
+.cifras-3 .cifra-num { font-size: 44px; }
+.graf-hueco { width: 100%; margin-top: 10px; }
+.grafica-viva { display: block; overflow: visible; }
+.grafica-viva .rejilla { stroke: var(--line); stroke-width: 1; }
+.grafica-viva .eje { fill: var(--faint); font: 400 12px var(--sans); font-variant-numeric: tabular-nums; }
+.grafica-viva .graf-dato { fill: var(--mute); stroke: var(--surf); stroke-width: 1.5; }
+.grafica-viva .zona { fill: transparent; }
+.grafica-viva .graf-marca { fill: var(--acc); stroke: var(--surf); stroke-width: 2; }
+.leyenda .l-dato { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--mute); }
+.leyenda .l-linea { display: inline-block; width: 14px; height: 2px; border-radius: 1px; background: var(--acc); vertical-align: middle; }
+.tabla { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.tabla th { text-align: left; font-weight: 500; color: var(--mute); padding: 4px 0; border-bottom: 1px solid var(--line); }
+.tabla td { padding: 4px 0; border-bottom: 1px solid var(--line); color: var(--ink2); }
+.selector { height: 40px; border-radius: 999px; border: 1px solid var(--line2); background: var(--surf2); color: var(--ink); padding: 0 14px; font: 400 14px var(--sans); max-width: 60%; }
 
 /* ---------- Formularios y ventana de edición ---------- */
 .form { display: flex; flex-direction: column; gap: 14px; }

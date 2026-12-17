@@ -5,7 +5,7 @@ import { leer, guardar, borrar, crear, marcarHecho } from './datos.js';
 import { hoyISO, sumarDias, diaSemana, lunesDe, minutos, minutosAhora, deISO, MESES, MESES_CORTOS, DIAS, DIAS_PLURAL } from './fechas.js';
 import { esc, nuevoId, num, abrirFormulario } from './ui.js';
 import { entrada, entradaCentro, ajustarTitulo, sinMovimiento } from './movimiento.js';
-import { conHorasDeRezo, normalizar, loImportante, planes, aHora, sinTildes } from './resumen.js';
+import { conHorasDeRezo, normalizar, loImportante, planes, aHora, sinTildes, paraGanar } from './resumen.js';
 
 const TIPOS = [['tu', 'tú'], ['estudio', 'estudio'], ['comida', 'comida'], ['rezo', 'rezo'], ['negocio', 'negocio']];
 const RESULTADOS = [['interesado', 'Interesado'], ['otro_dia', 'Llamar otro día'], ['no_coge', 'No lo coge'], ['no', 'No le interesa']];
@@ -52,6 +52,14 @@ export async function montar(el) {
   setInterval(() => { if (document.visibilityState === 'visible' && !raiz.hidden) refrescar(); }, RECARGA);
   await refrescar();
   entrada(raiz);
+}
+
+// Ver un día concreto (desde la pestaña Semana): Hoy se abre en ese día
+export async function verDia(f) {
+  if (hoyISO() !== base) base = hoyISO();
+  desp = Math.round((deISO(f) - deISO(base)) / 86400000);
+  verId = null;
+  await refrescar();
 }
 
 let leyendo = 0;
@@ -243,7 +251,7 @@ function tic() {
 
 // ---------- Cálculos ----------
 // Se gana el día con el 80 % de las casillas activas, redondeando hacia arriba (con 9 casillas, 8)
-const necesarias = () => Math.max(1, Math.ceil(habitos.length * 0.8));
+const necesarias = () => paraGanar(habitos.length);
 const marcadasEn = f => habitos.filter(h => marcas[f]?.[h.id] === true).length;
 const ganado = f => habitos.length > 0 && marcadasEn(f) >= necesarias();
 const estadoDe = t => t.estado || (t.hecho ? 'hecho' : 'pendiente');

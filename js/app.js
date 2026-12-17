@@ -2,16 +2,20 @@
 import { configurado, sesion, iniciarSesion, cerrarSesion, alCerrarSesion, alCambiarEstado, enviarCola } from './datos.js';
 import * as hoy from './hoy.js';
 import * as calendario from './calendario.js';
+import * as semana from './semana.js';
+import * as objetivos from './objetivos.js';
+import * as plan from './plan.js';
+import * as progreso from './progreso.js';
 import { MESES_CORTOS } from './fechas.js';
 
-// Cada pestaña: su módulo (o null si llega en una fase posterior)
+// Cada pestaña y su módulo
 const PESTANAS = {
   hoy: { mod: hoy },
   calendario: { mod: calendario },
-  semana: { mod: null, fase: 2 },
-  objetivos: { mod: null, fase: 3 },
-  plan: { mod: null, fase: 2 },
-  progreso: { mod: null, fase: 3 },
+  semana: { mod: semana },
+  objetivos: { mod: objetivos },
+  plan: { mod: plan },
+  progreso: { mod: progreso },
 };
 const montadas = new Set();
 const $ = sel => document.querySelector(sel);
@@ -56,14 +60,17 @@ async function irA(nombre) {
   for (const sec of document.querySelectorAll('main > section')) sec.hidden = sec.id !== 'p-' + nombre;
   if (location.hash !== '#' + nombre) history.replaceState(null, '', '#' + nombre);
   window.scrollTo(0, 0);
-  const sec = document.getElementById('p-' + nombre), { mod, fase } = PESTANAS[nombre];
-  if (montadas.has(nombre)) { mod?.refrescar(); return; }
+  const sec = document.getElementById('p-' + nombre), { mod } = PESTANAS[nombre];
+  if (montadas.has(nombre)) { await mod.refrescar(); return; }
   montadas.add(nombre);
-  if (mod) await mod.montar(sec);
-  else sec.innerHTML = `<h1 class="titulo-pestana">${sec.dataset.titulo}<span class="cereza">.</span></h1>
-    <section class="tarjeta"><p class="vacio">Llega en la fase ${fase}.</p></section>
-    ${nombre === 'progreso' ? '<section class="tarjeta"><div class="acciones"><button type="button" class="boton peq" id="salir">Cerrar sesión</button></div></section>' : ''}`;
+  await mod.montar(sec);
 }
+
+// Desde otra pestaña (Semana): abrir Hoy en un día concreto
+window.addEventListener('ir-dia', async e => {
+  await irA('hoy');
+  await hoy.verDia(e.detail);
+});
 
 document.querySelector('nav.pestanas').addEventListener('click', e => {
   const b = e.target.closest('button[data-p]');

@@ -142,3 +142,27 @@ returns void language sql security invoker set search_path = '' as $$
 $$;
 revoke execute on function public.poner_hecho(date, text, jsonb) from public, anon;
 grant execute on function public.poner_hecho(date, text, jsonb) to authenticated;
+
+-- Plan de entreno: una fila por rutina. ejercicios: [{"nombre","series","reps","descanso","notas"}]
+create table public.rutinas (
+  user_id    uuid not null default auth.uid() references auth.users on delete cascade,
+  id         text not null,
+  nombre     text not null,
+  notas      text not null default '',
+  ejercicios jsonb not null default '[]'::jsonb,
+  orden      int  not null default 0,
+  primary key (user_id, id)
+);
+
+-- Entrenos hechos (desde Hevy). ejercicios: [{"nombre","series":[{"kg","reps"}]}]
+create table public.entrenos (
+  user_id    uuid not null default auth.uid() references auth.users on delete cascade,
+  id         text not null,
+  fecha      date not null,
+  rutina     text not null default '',
+  ejercicios jsonb not null default '[]'::jsonb,
+  fuente     text not null default 'hevy',
+  primary key (user_id, id)
+);
+create index entrenos_fecha on public.entrenos (user_id, fecha);
+-- (RLS igual que el resto: ver el bloque do $$ … $$ de arriba, con 'rutinas' y 'entrenos')
