@@ -373,6 +373,16 @@ ol.resumen li { display: flex; align-items: baseline; gap: 12px; }
 .chip.t-entrega { background: transparent; border-color: var(--acc); color: var(--accink); }
 .chip.t-cancelado { background: transparent; color: var(--faint); text-decoration: line-through; }
 .mas { font-size: 13px; color: var(--mute); padding-left: 6px; }
+.chip.hecho { text-decoration: line-through; opacity: .55; }
+/* Plan resumido de cada día: en el móvil un número; desde 700 px, las cosas escritas */
+.plan-n {
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; border: 1px solid var(--line2);
+  font: 400 11px/16px var(--sans); color: var(--mute); text-align: center; font-variant-numeric: tabular-nums;
+}
+.leyenda b.plan-n { display: inline-block; margin-right: 6px; font-weight: 400; }
+.plan-c { display: block; font-size: 12px; line-height: 1.35; padding: 0 6px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plan-c.hecho { text-decoration: line-through; color: var(--faint); }
+@media (min-width: 700px) { .dia-c .plan-n { display: none; } }
 
 /* Lo del día elegido */
 .eventos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -384,6 +394,18 @@ ol.resumen li { display: flex; align-items: baseline; gap: 12px; }
 .ev-cuerpo { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .ev-t { color: var(--hi); font-weight: 500; }
 .ev.t-cancelado .ev-t { color: var(--faint); font-weight: 400; text-decoration: line-through; }
+.ev .bl-check { margin: -8px -4px -8px -10px; height: 40px; }
+.ev.hecho .ev-t { color: var(--faint); font-weight: 400; text-decoration: line-through; }
+.ev.hecho .ev-hora { color: var(--faint); }
+.prox-c.hecho .prox-t { color: var(--faint); text-decoration: line-through; }
+/* Plan del día elegido */
+.sub-cab { margin: 18px 0 8px; font: 400 21px/1.2 var(--serif); color: var(--hi); }
+.plan-dia { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.plan-dia li { display: flex; align-items: baseline; gap: 12px; color: var(--mute); }
+.plan-dia li.imp { color: var(--ink); }
+.plan-dia li.hecho .plan-t { text-decoration: line-through; color: var(--faint); }
+.plan-dia li.saltado .plan-t { color: var(--faint); }
+.plan-t { flex: 1; }
 .ev-notas { font-size: 14px; color: var(--ink2); white-space: pre-line; }
 .tipo-pill { font-size: 13px; padding: 1px 10px; border-radius: 999px; border: 1px solid var(--line2); color: var(--mute); }
 .tipo-pill.t-examen { background: var(--acc); border-color: var(--acc); color: var(--onacc); }

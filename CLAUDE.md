@@ -72,7 +72,8 @@ Tabla `dias` (clave `user_id` + `fecha`): `bloques` jsonb, `hechos` jsonb `{"id"
 `hechos`: `{"b3": true, "b5": "saltado"}`. Para tachar uno desde SQL (`poner_hecho` necesita sesión, así que aquí no vale):
 `update dias set hechos = hechos || '{"b3": true}'::jsonb where user_id = '<uid>' and fecha = '…';`
 Tabla `eventos` (clave `user_id` + `id`, pestaña Calendario): `fecha` date, `hora`/`hasta` time o `null` (= todo el día), `titulo`, `notas`,
-`tipo`: `examen` | `entrega` | `cita` | `cancelado` | `otro`. Los exámenes salen con cuenta atrás en «Próximas dos semanas».
+`tipo`: `examen` | `entrega` | `cita` | `cancelado` | `otro`; `hecho` boolean (sale tachado; se marca desde el Calendario).
+Los exámenes salen con cuenta atrás en «Próximas dos semanas». Cada día del Calendario enseña su plan resumido (tabla `dias`; días futuros sin fila, su plantilla).
 Tabla `semanas` (clave `user_id` + `lunes`, siempre un lunes): `foco` text («Foco de la semana»).
 Tabla `plantillas` (clave `user_id` + `dia_semana`, 1 = lunes … 7 = domingo): `bloques`, `comidas`.
 Bloque: `{"id":"b1","hora":"10:50","hasta":"12:35","tipo":"tu","titulo":"Gimnasio: Pierna B","detalles":["…"],"motivo":"…"}`

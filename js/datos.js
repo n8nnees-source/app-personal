@@ -11,6 +11,7 @@ const sb = configurado ? createClient(SUPABASE_URL, SUPABASE_CLAVE) : null;
 const CLAVES = {
   plantillas: ['dia_semana'], dias: ['fecha'], semanas: ['lunes'], habitos: ['id'], habitos_dia: ['fecha'],
   objetivos: ['id'], pesos: ['fecha'], plan_secciones: ['id'], llamadas: ['id'], eventos: ['id'], rezos: ['fecha'], ajustes: [],
+  rutinas: ['id'], salud: ['fecha'],
 };
 
 let uid = null;
@@ -69,6 +70,7 @@ function conCola(tabla, filas) {
     }
     const i = res.findIndex(f => idFila(tabla, f) === x.k);
     if (x.op === 'crear') { if (i < 0) res.push({ ...x.fila }); continue; }   // crear no pisa lo que ya hay
+    if (x.op === 'actualizar') { if (i >= 0) Object.assign(res[i], x.fila); continue; }   // solo si la fila existe
     if (x.op === 'borrar') { if (i >= 0) res.splice(i, 1); }
     else if (i >= 0) Object.assign(res[i], x.fila);
     else res.push({ ...x.fila });
@@ -110,6 +112,17 @@ export function guardar(tabla, fila) {
   const i = c.findIndex(x => x.k === k);
   if (i >= 0 && (c[i].op === 'guardar' || c[i].op === 'crear')) c[i].fila = { ...c[i].fila, ...fila };
   else { if (i >= 0) c.splice(i, 1); c.push({ k, tabla, op: 'guardar', fila: { ...fila } }); }
+  escribirLocal('cola', c);
+  programarEnvio();
+}
+
+// actualizar('eventos', { id: 'ev1', hecho: true }): cambia SOLO esas columnas de una fila que ya existe
+// (no reescribe el resto, por si Claude ha cambiado otra cosa de esa fila)
+export function actualizar(tabla, fila) {
+  const c = cola(), k = idFila(tabla, fila);
+  const i = c.findIndex(x => x.k === k && x.op === 'actualizar');
+  if (i >= 0) c[i].fila = { ...c[i].fila, ...fila };
+  else c.push({ k, tabla, op: 'actualizar', fila: { ...fila } });
   escribirLocal('cola', c);
   programarEnvio();
 }
@@ -161,6 +174,12 @@ export async function enviarCola() {
       if (x.op === 'guardar' || x.op === 'crear') {
         r = await sb.from(x.tabla).upsert({ ...x.fila, user_id: uid },
           { onConflict: ['user_id', ...CLAVES[x.tabla]].join(','), ignoreDuplicates: x.op === 'crear' });
+      } else if (x.op === 'actualizar') {
+        const cambios = { ...x.fila };
+        CLAVES[x.tabla].forEach(col => delete cambios[col]);
+        let q = sb.from(x.tabla).update(cambios).eq('user_id', uid);
+        for (const col of CLAVES[x.tabla]) q = q.eq(col, x.fila[col]);
+        r = await q;
       } else if (x.op === 'hecho') {
         r = await sb.rpc('poner_hecho', { p_fecha: x.fila.fecha, p_id: x.fila.id, p_valor: x.fila.valor });
       } else {
