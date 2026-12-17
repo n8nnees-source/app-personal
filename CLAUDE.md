@@ -40,6 +40,7 @@ Antes de cada `git push`, busca textos personales en la carpeta.
 - Las flechas ‹ › del título y tocar una fila de «Tu día» solo cambian lo que se ve en el centro (el circulito de la fila marca hecho).
   Desmarcar lo último completado vuelve a ello y deshace «Empezar lo siguiente ya» (se recuerda en el dispositivo).
   Tachar o destachar siempre devuelve el centro a la regla de arriba.
+- Enlace directo: `?vista=calendario` abre el Calendario (vale cualquier pestaña); con `&dia=AAAA-MM-DD`, ese día. Se quita de la dirección al entrar.
 - Las ‹ › junto a la fecha (arriba de Hoy) cambian de día. Mirar otro día no crea su fila: se crea (con `crear`, que no pisa) al tocar algo.
 - Guardar sin pisar a Claude: un tick va por la función `poner_hecho(p_fecha, p_id, p_valor)` (solo cambia esa clave de `hechos`);
   bloques, comidas y «las 3» se vuelven a leer de Supabase justo antes de guardar y se guarda solo esa columna (`cambiarDia` en `hoy.js`).

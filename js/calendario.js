@@ -18,6 +18,12 @@ const flecha = d => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"
 let raiz = null, eventos = [], hoy = null, elegido = null, mes = null;   // mes: «2026-12»
 let plan = {}, importantes = [];   // plan de cada día que se ve en el mes: { '2026-12-18': { bloques, hechos, existe } }
 
+// Abrir el Calendario en un día concreto (enlace ?vista=calendario&dia=…): vale antes y después de montarlo
+export function elegirDia(f) {
+  hoy ??= hoyISO();
+  elegido = f; mes = f.slice(0, 7);
+}
+
 export async function montar(el) {
   raiz = el;
   raiz.addEventListener('click', alHacerClic);

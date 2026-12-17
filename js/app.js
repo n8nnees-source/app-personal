@@ -48,9 +48,22 @@ $('#form-login').addEventListener('submit', async e => {
   }
 });
 
+// Enlaces directos: ?vista=calendario abre esa pestaña; con &dia=AAAA-MM-DD, el Calendario abre ese día.
+// Se leen una vez y se quitan de la dirección (luego manda el #pestaña de siempre).
+function vistaDelEnlace() {
+  const q = new URLSearchParams(location.search);
+  const vista = q.get('vista'), dia = q.get('dia');
+  if (!vista && !dia) return null;
+  history.replaceState(null, '', location.pathname + location.hash);
+  if (!PESTANAS[vista]) return null;
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(dia ?? '') ? new Date(dia + 'T12:00:00') : null;
+  if (vista === 'calendario' && d && !isNaN(d) && d.toISOString().slice(0, 10) === dia) calendario.elegirDia(dia);
+  return vista;
+}
+
 function entrar() {
   mostrarPantalla('app');
-  irA(location.hash.slice(1) || 'hoy');
+  irA(vistaDelEnlace() || location.hash.slice(1) || 'hoy');
   enviarCola();
 }
 
