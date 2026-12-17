@@ -1,5 +1,5 @@
 // Arranque: sesión, pestañas y aviso de guardado.
-import { configurado, sesion, iniciarSesion, cerrarSesion, alCerrarSesion, alCambiarEstado, enviarCola } from './datos.js';
+import { configurado, sesion, iniciarSesion, cerrarSesion, alCerrarSesion, alCambiarEstado, enviarCola, leer } from './datos.js';
 import * as hoy from './hoy.js';
 import * as calendario from './calendario.js';
 import * as semana from './semana.js';
@@ -7,7 +7,6 @@ import * as objetivos from './objetivos.js';
 import * as plan from './plan.js';
 import * as progreso from './progreso.js';
 import * as gimnasio from './gimnasio.js';
-import { MESES_CORTOS } from './fechas.js';
 
 // Cada pestaña y su módulo
 const PESTANAS = {
@@ -67,6 +66,7 @@ function entrar() {
   mostrarPantalla('app');
   irA(vistaDelEnlace() || location.hash.slice(1) || 'hoy');
   enviarCola();
+  leer('ajustes').then(aj => { ciudad = aj[0]?.datos?.ciudad || ''; pintarFecha(); }).catch(() => {});
 }
 
 async function irA(nombre) {
@@ -110,14 +110,16 @@ document.addEventListener('visibilitychange', () => {
   PESTANAS[activa]?.mod?.refrescar();
 });
 
-// Fecha y hora de la cabecera: «Lun 14 dic · 11:47»
-const DIAS_CORTOS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+// Cabecera tipo estudio: «+ Ciudad · 11:47:05 (GMT+1)», la hora en directo.
+// La ciudad sale de ajustes.datos.ciudad (Supabase): ningún dato personal en el código.
+let ciudad = '';
 function pintarFecha() {
-  const d = new Date(), hora = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-  $('#fecha-cab').textContent = `${DIAS_CORTOS[d.getDay()]} ${d.getDate()} ${MESES_CORTOS[d.getMonth()]} · ${hora}`;
+  const d = new Date(), hora = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const h = -d.getTimezoneOffset() / 60, gmt = `GMT${h >= 0 ? '+' : '−'}${Math.abs(h)}`;
+  $('#fecha-cab').textContent = `${ciudad ? '+ ' + ciudad + ' · ' : ''}${hora} (${gmt})`;
 }
 pintarFecha();
-setInterval(pintarFecha, 10000);
+setInterval(pintarFecha, 1000);
 
 // Aviso pequeño arriba: guardado / guardando / sin conexión
 const TEXTOS = {

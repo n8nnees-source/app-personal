@@ -56,8 +56,11 @@ Antes de cada `git push`, busca textos personales en la carpeta.
 - `sw.js` usa «primero la red» sin caché del navegador: los cambios de archivos se ven solos. Sube `VERSION` solo si cambias `sw.js`; al detectarlo, la app se recarga sola una vez.
   Al abrir una página, solo la app (`/app-personal/`, `index.html`) recibe `index.html`; las demás (`prototipo.html`) se piden tal cual.
 - Estilos: `[hidden]` lleva `display: none !important`; no lo quites (si no, `display: grid/flex` anula `hidden`).
-- Diseño «V2 · fusión mejorada», carbón y cereza: colores solo con las variables de `:root` (nada de colores sueltos), Instrument Serif + Instrument Sans,
-  sin MAYÚSCULAS espaciadas. Móvil: una columna y pestañas abajo; desde 900 px pestañas en la cabecera; desde 1100 px «Tu día» a la izquierda.
+- Diseño «V3 · estudio» (el de `prototipo.html`): fondo casi negro, blancos y grises; cereza SOLO en detalles (puntos, ✓, flechas, numeración, lo que sube).
+  Colores solo con las variables de `:root` (nada de colores sueltos). Titulares y cifras en Archivo gruesa y ancha (`var(--serif)`, font-stretch 125 %, MAYÚSCULAS);
+  texto en Inter Tight (`var(--sans)`). Esquinas de 4 px (`var(--r)`), separadores de 1 px, grano suave (`.grano`), títulos de tarjeta numerados /01, /02 (contador CSS).
+  Botón principal (`.boton.principal-b`, `.btn.main`): rectángulo gris oscuro con un cuadradito cereza con la flecha. Cabecera: «+ ciudad · hora en directo (GMT+1)»
+  (ciudad en `ajustes.datos.ciudad`). Las pruebas que leen `innerText` ven los titulares en mayúsculas: usa `textContent`. Móvil: una columna y pestañas abajo; desde 900 px pestañas en la cabecera; desde 1100 px «Tu día» a la izquierda.
   Movimiento (`js/movimiento.js`): solo transform, opacity y filter; entrada una sola vez; respeta `prefers-reduced-motion`. Iconos SVG. Números con `num()`.
 
 ## Probar sin navegador
@@ -106,8 +109,11 @@ Tabla `rutinas` (clave `user_id` + `id`): `nombre` (si sale en el título de un 
 Tabla `entrenos` (clave `user_id` + `id`): `fecha`, `rutina` (id de la rutina), `inicio`, `fin`, `fuente` (`hevy` importado | `app`).
 Tabla `series` (clave `user_id` + `id`): `entreno`, `ejercicio` (nombre), `orden`, `n`, `tipo` (`calentamiento` | `normal` | `fallo`), `kg` (null = sin peso), `reps`, `hecha`.
 Tabla `ejercicios` (clave `user_id` + `id`): `nombre`, `paso_kg` (paso de la rueda: 2,5 o 1), `descanso_seg`. Vista `mejores_series` (mejor serie por ejercicio y día) para Progreso.
-Pantalla Gimnasio (`js/gimnasio.js`, `#gimnasio`, sin botón en las pestañas): se entra desde Hoy (bloque de gimnasio) o Plan. Cada serie se guarda al marcarla;
-el entreno a medias se recuerda en el dispositivo. «Salir» pregunta Pausar / Terminar y guardar / Descartar (borra el entreno en Supabase
+Pantalla Gimnasio (`js/gimnasio.js`, `#gimnasio`, sin botón en las pestañas): se entra desde Hoy (bloque de gimnasio) o Plan. Todos los ejercicios en una lista
+(/01 NOMBRE) con filas Serie · Anterior · kg · Reps · ✓, «+ Añadir serie» y «+ Añadir ejercicio» (buscador; uno nuevo se crea en `ejercicios`); se hacen en el orden que quieras.
+Vacío = lo de la última vez (sale en gris). El ✓ guarda la serie al momento; quitarlo la borra; cambiar kg o reps de una marcada la vuelve a guardar (mismo id).
+Tocar el número de la serie: normal / calentamiento / al fallo / quitar. Barra fija arriba (duración, kg, series, Terminar) y descanso en una barra fina abajo.
+El entreno a medias se recuerda en el dispositivo. «Salir» pregunta Pausar / Terminar y guardar / Descartar (borra el entreno en Supabase
 y quita de la cola sus series pendientes; si aun así llega una serie de un entreno que ya no existe, error 23503, la cola la descarta sin avisar). Descanso: el `descanso` de la rutina si lo tiene, si no `ejercicios.descanso_seg` (calentamiento, máx. 60 s).
 Calendario del gimnasio (`js/calgym.js`, arriba de Progreso y en Plan › Entreno): vista de año con los días de `entrenos` en cereza,
 días del año, racha de semanas seguidas (la semana en curso no la rompe) y días de esta semana; tocar un día abre su entreno.
@@ -129,7 +135,7 @@ Añadir un bloque al final: `update dias set bloques = bloques || '[{…}]'::jso
 No borres bloques marcados como hechos (`hechos`) sin avisar al usuario.
 
 ## Prototipo de estilo
-`prototipo.html` (aparte, no enlazado desde la app): estilo nuevo en prueba (negro, Archivo ancha y gruesa, Inter Tight, cereza solo en detalles).
+`prototipo.html` (aparte, no enlazado desde la app): donde se probó el estilo V3, que ya usa la app.
 Lee datos reales con la sesión pero NO escribe en Supabase (lo marcado vive en `localStorage`, claves `proto:`). La ciudad de la cabecera: `ajustes.datos.ciudad`.
 
 ## Fases

@@ -59,9 +59,14 @@ function contarCifras(raiz) {
 export function ajustarTitulo(raiz) {
   const el = raiz.querySelector('.titulo-ahora');
   if (!el) return;
-  el.style.fontSize = '';
+  el.style.fontSize = ''; el.style.fontStretch = '';
   const base = parseFloat(getComputedStyle(el).fontSize);
   if (el.scrollWidth > el.clientWidth + 1) {
-    el.style.fontSize = Math.max(36, Math.floor(base * el.clientWidth / el.scrollWidth * 0.98)) + 'px';
+    let t = Math.floor(base * el.clientWidth / el.scrollWidth * 0.98);
+    // Si tendría que quedar muy pequeño, primero se estrecha la letra (Archivo admite anchuras de 62 % a 125 %)
+    if (t < 30) { el.style.fontStretch = '100%'; t = Math.floor(base * el.clientWidth / el.scrollWidth * 0.98); }
+    el.style.fontSize = Math.max(22, t) + 'px';
   }
+  // La letra de los titulares (Archivo) es más ancha que la de reserva: al terminar de cargar, se vuelve a medir
+  if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => ajustarTitulo(raiz));
 }
