@@ -160,6 +160,10 @@ details ul { margin: 2px 0 6px; padding-left: 18px; font-size: 14px; color: var(
 .titulo-fila .titulo-ahora { flex: 1; width: auto; margin-top: 0; }
 .flecha-mini { width: 36px; height: 36px; color: var(--mute); }
 .flecha-mini:disabled { opacity: .3; cursor: default; }
+/* ‹ jueves 17 de diciembre › encima de Hoy */
+.dia-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dia-nav-t { display: flex; align-items: baseline; gap: 10px; font: 400 22px/1.1 var(--serif); color: var(--hi); padding: 0 4px; }
+.dia-nav .boton { margin-left: auto; }
 .punto-final { color: var(--acc); font-style: normal; }
 .linea { display: block; width: 44%; height: 3px; border-radius: 2px; background: var(--acc); margin: 18px 0 20px; transform-origin: left; }
 .entradilla { font-size: 18px; line-height: 1.45; color: var(--ink2); max-width: 58ch; }

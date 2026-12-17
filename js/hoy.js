@@ -1,8 +1,8 @@
 // Pestaña «Hoy» (diseño «V2 · fusión mejorada»): tu día a la izquierda, lo de ahora en grande en el centro
 // con 4 cifras, las 3 de hoy, progreso de la semana, casillas, comidas y llamadas.
 // Ningún texto personal aquí: todo sale de la base de datos.
-import { leer, guardar, borrar } from './datos.js';
-import { hoyISO, sumarDias, diaSemana, lunesDe, minutos, minutosAhora, deISO, MESES_CORTOS, DIAS, DIAS_PLURAL } from './fechas.js';
+import { leer, guardar, borrar, crear, marcarHecho } from './datos.js';
+import { hoyISO, sumarDias, diaSemana, lunesDe, minutos, minutosAhora, deISO, MESES, MESES_CORTOS, DIAS, DIAS_PLURAL } from './fechas.js';
 import { esc, nuevoId, num, abrirFormulario } from './ui.js';
 import { entrada, entradaCentro, ajustarTitulo, sinMovimiento } from './movimiento.js';
 
@@ -23,7 +23,12 @@ const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path class="check" p
 const flechaSVG = d => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const FLECHA_IZQ = flechaSVG('M15 18l-6-6 6-6'), FLECHA_DER = flechaSVG('M9 18l6-6-6-6');
 
+const RECARGA = 3 * 60e3;                 // cada 3 minutos se vuelve a leer el día (por si Claude lo ha cambiado)
+
 let raiz = null;
+let base = null;                // el día de hoy (cambia a las 5:00)
+let desp = 0;                   // qué día se ve: 0 = hoy, 1 = mañana, -1 = ayer…
+let existe = false;             // si el día que se ve ya tiene su fila en Supabase
 let fecha, dia, foco = '', habitos = [], marcas = {}, llamadas = [], ajustes = {};
 let verCasillasDe = 0;          // 0 = hoy, 1 = ayer
 let editandoCasillas = false;
@@ -42,14 +47,18 @@ export async function montar(el) {
   }, true);
   addEventListener('resize', () => { if (!raiz.hidden) ajustarTitulo(raiz); });
   setInterval(tic, 1000);   // la cuenta atrás: lo único que se mueve en bucle
+  setInterval(() => { if (document.visibilityState === 'visible' && !raiz.hidden) refrescar(); }, RECARGA);
   await refrescar();
   entrada(raiz);
 }
 
+let leyendo = 0;
 export async function refrescar() {
   if (!raiz) return;
-  if (hoyISO() !== fecha) verId = null;   // día nuevo: se vuelve a lo de ahora
-  fecha = hoyISO();
+  if (document.getElementById('dlg')?.open) return;   // no repintar mientras editas algo
+  if (hoyISO() !== base) { base = hoyISO(); desp = 0; verId = null; }   // día nuevo: se vuelve a hoy y a lo de ahora
+  fecha = sumarDias(base, desp);
+  const turno = ++leyendo;
   const ds = diaSemana(fecha), lunes = lunesDe(fecha);
   const [filasDia, plantilla, rezos, sem, hab, hd, ll, aj] = await Promise.all([
     leer('dias', { filtro: q => q.eq('fecha', fecha), cache: 'dia:' + fecha }),
@@ -61,15 +70,17 @@ export async function refrescar() {
     leer('llamadas', { orden: 'orden' }),
     leer('ajustes'),
   ]);
+  if (turno !== leyendo || saliendo) return;   // llegó otra lectura más nueva, o el titular se está yendo
   dia = filasDia.find(d => d.fecha === fecha);
+  existe = Boolean(dia);
   if (!dia) {
     const p = plantilla[0];
     const horasRezo = rezos.find(r => r.fecha === fecha);
     dia = { fecha, bloques: conHorasDeRezo(p?.bloques ?? [], horasRezo), comidas: p?.comidas ?? [], hechos: {}, nota: '', tres: [] };
-    // Solo se crea el día desde la plantilla si sabemos seguro que no existe en el servidor
-    // (si no, podríamos pisar un día que Claude ya ha escrito) y si las horas de rezo
-    // vienen del servidor (si no, se guardaría con las horas de la plantilla).
-    if (p && filasDia.servidor && plantilla.servidor && rezos.servidor) guardar('dias', { ...dia });
+    // Hoy se crea solo desde la plantilla si las horas de rezo vienen del servidor (si no, se guardaría
+    // con las horas de la plantilla). «crear» nunca pisa un día que Claude ya haya escrito.
+    // Los otros días (mañana…) no se crean al mirarlos: solo si tocas algo en ellos.
+    if (p && desp === 0 && filasDia.servidor && plantilla.servidor && rezos.servidor) asegurarDia();
   }
   dia.bloques = normalizar(dia.bloques, 'b');
   dia.comidas = normalizar(dia.comidas, 'c');
@@ -110,10 +121,18 @@ const segundosAhora = () => minutosAhora() * 60 + new Date().getSeconds();
 const dos = n => String(n).padStart(2, '0');
 const hms = s => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 3600)}:${dos(Math.floor(s / 60) % 60)}:${dos(s % 60)}`; };
 
+// «Ahora» en segundos para el día que se ve: en un día pasado ya pasó todo; en uno futuro, aún nada
+const segundosDelDia = () => desp < 0 ? 1e9 : desp > 0 ? -1 : segundosAhora();
+const empieza = b => minutos(b.hora) * 60;
+// Hecho o «no lo voy a hacer»: en los dos casos ya no está pendiente
+const resuelto = id => Boolean(dia.hechos[id]);
+const saltado = id => dia.hechos[id] === 'saltado';
+
+// Último bloque que ya ha empezado (-1 si aún no ha empezado ninguno)
 function indiceAhora() {
-  const m = minutosAhora();
+  const s = segundosDelDia();
   let k = -1;
-  dia.bloques.forEach((b, i) => { if (minutos(b.hora) <= m) k = i; });
+  dia.bloques.forEach((b, i) => { if (empieza(b) <= s) k = i; });
   return k;
 }
 
@@ -121,27 +140,39 @@ function leerPausa() {
   try { return JSON.parse(localStorage.getItem(CLAVE_PAUSA)); } catch { return null; }
 }
 
-// Qué toca ahora: bloque, siguiente, segundos que quedan y parte hecha (0–1)
-function infoAhora() {
-  const bs = dia.bloques;
-  if (!bs.length) return null;
-  const idx = indiceAhora(), b = bs[Math.max(0, idx)], sig = bs[Math.max(0, idx) + 1];
-  const ini = minutos(b.hora) * 60, s = segundosAhora();
+// Cómo va el bloque i respecto a ahora: antes, en curso, terminado o sin hora de fin; segundos que quedan y parte hecha (0–1)
+function infoDe(i) {
+  const bs = dia.bloques, b = bs[i], sig = bs[i + 1];
+  const ini = empieza(b), s = segundosDelDia();
   const finHora = b.hasta || sig?.hora || null;
   const fin = finHora ? minutos(finHora) * 60 : null;
-  const base = { idx, b, sig, finHora };
-  if (idx < 0) return { ...base, modo: 'antes', restante: ini - s, p: 0 };
+  const base = { idx: i, b, sig, finHora };
+  if (s < ini) return { ...base, modo: 'antes', restante: ini - s, p: 0 };
   if (fin === null || fin <= ini) return { ...base, modo: 'abierto', restante: null, p: null };
   if (s >= fin) return { ...base, modo: 'fin', restante: 0, p: 1 };
   const pausa = leerPausa();
   if (pausa?.fecha === fecha && pausa.id === b.id) return { ...base, modo: 'en', pausado: true, restante: pausa.restante, p: pausa.p };
   return { ...base, modo: 'en', restante: fin - s, p: (s - ini) / (fin - ini) };
 }
+const infoAhora = () => { const i = indiceAhora(); return i >= 0 ? infoDe(i) : null; };
+
+// «mañana», «ayer», «el viernes 19»
+function nombreDia(d = desp) {
+  if (d === 0) return 'hoy';
+  if (d === 1) return 'mañana';
+  if (d === -1) return 'ayer';
+  const f = sumarDias(base, d);
+  return `el ${DIAS[diaSemana(f) - 1]} ${deISO(f).getDate()}`;
+}
+const mayus = s => s.charAt(0).toUpperCase() + s.slice(1);
+const deDia = () => nombreDia().startsWith('el ') ? 'del ' + nombreDia().slice(3) : 'de ' + nombreDia();   // «de hoy», «del viernes 19»
 
 function textoEstado(a) {
   if (!a) return 'Hoy';
+  if (desp > 0) return `${mayus(nombreDia())} · a las ${esc(a.b.hora)}`;
+  if (desp < 0) return `${mayus(nombreDia())} · se quedó sin tachar`;
   if (a.modo === 'antes') return `A continuación · empieza en ${hms(a.restante)}`;
-  if (a.modo === 'fin') return `Ahora · terminó a las ${esc(a.finHora)}`;
+  if (a.modo === 'fin') return `Pendiente · terminaba a las ${esc(a.finHora)}`;
   if (a.modo === 'abierto') return 'Ahora';
   return `Ahora · ${a.pausado ? 'en pausa · ' : ''}quedan ${hms(a.restante)}`;
 }
@@ -155,29 +186,36 @@ function vistaCentro() {
   const v = vistaEnVivo();
   if (!verId) return v;
   const b = dia.bloques.find(x => x.id === verId);
-  if (!b || (v.tipo === 'bloque' && v.a.b.id === verId)) { verId = null; return v; }   // mirar lo de ahora = volver a ahora
+  if (!b || idCentro(v) === verId) { verId = null; return v; }   // mirar lo de ahora = volver a ahora
   return { tipo: 'ver', a: v.a, b };
 }
+// Regla del centro: el primer bloque SIN tachar cuya hora ya ha pasado; si no hay ninguno, lo siguiente que toca.
+// Si lo último empezado está tachado y lo siguiente tarda más de 2 minutos: «Hecho · te sobran…» (o el descanso).
 function vistaEnVivo() {
-  const a = infoAhora();
-  if (!a) return { tipo: 'vacio', a };
-  if (a.modo === 'antes' || !dia.hechos[a.b.id]) return { tipo: 'bloque', a };
-  const sig = dia.bloques.slice(a.idx + 1).find(b => !dia.hechos[b.id]);
-  if (!sig) return { tipo: 'fin', a };
-  const falta = minutos(sig.hora) * 60 - segundosAhora();
+  const bs = dia.bloques;
+  if (!bs.length) return { tipo: 'vacio', a: null };
+  const s = segundosDelDia();
+  const pendiente = bs.findIndex(b => empieza(b) <= s && !resuelto(b.id));
+  if (pendiente >= 0) return { tipo: 'bloque', a: infoDe(pendiente) };
+  const iSig = bs.findIndex(b => empieza(b) > s && !resuelto(b.id));
+  const idx = indiceAhora();
+  if (idx < 0) return iSig >= 0 ? { tipo: 'bloque', a: infoDe(iSig) } : { tipo: 'fin', a: null };
+  const a = infoDe(idx);
+  if (iSig < 0) return { tipo: 'fin', a };
+  const sig = bs[iSig], falta = empieza(sig) - s;
   if (falta <= MARGEN) return { tipo: 'proximo', a, sig, falta };
   const d = leerDescanso();
   return { tipo: d?.fecha === fecha && d.id === sig.id ? 'descanso' : 'libre', a, sig, falta };
 }
-const claveVista = v => `${v.tipo}|${v.a?.b.id ?? ''}|${v.sig?.id ?? ''}|${v.b?.id ?? ''}`;
+// Id del bloque que está en grande (null si el centro dice «Hecho», «Descanso»…)
+const idCentro = v => v.tipo === 'bloque' ? v.a.b.id : v.tipo === 'proximo' ? v.sig.id : v.tipo === 'ver' ? v.b.id : null;
+const claveVista = v => `${desp}|${v.tipo}|${v.a?.b.id ?? ''}|${v.tipo === 'bloque' ? v.a.modo : ''}|${v.sig?.id ?? ''}|${v.b?.id ?? ''}`;
 
 // Posición del bloque central en la lista (x,5 = entre dos bloques: «Hecho», «Descanso»…) para las flechas ‹ ›
 function posicionCentro(v) {
-  const i = id => dia.bloques.findIndex(b => b.id === id);
-  if (v.tipo === 'ver') return i(v.b.id);
-  if (v.tipo === 'bloque') return Math.max(0, v.a.idx);
-  if (v.tipo === 'proximo') return i(v.sig.id);
-  return v.a.idx + 0.5;
+  const id = idCentro(v);
+  if (id) return dia.bloques.findIndex(b => b.id === id);
+  return v.a ? v.a.idx + 0.5 : dia.bloques.length - 0.5;
 }
 const anteriorDe = v => Math.ceil(posicionCentro(v)) - 1;
 const siguienteDe = v => Math.floor(posicionCentro(v)) + 1;
@@ -189,15 +227,15 @@ const minutosTexto = s => { const m = Math.floor(s / 60); return `${m} ${m === 1
 function textoVista(v) {
   switch (v.tipo) {
     case 'ver': {
-      const s = segundosAhora(), ini = minutos(v.b.hora) * 60, f = finDe(v.b), fin = f ? minutos(f) * 60 : null;
-      const cuando = s < ini ? `empieza en ${hms(ini - s)}` : fin !== null && s >= fin ? 'ya pasó' : 'es ahora';
-      return `Viendo · ${cuando}${dia.hechos[v.b.id] ? ' · hecho' : ''}`;
+      const s = segundosDelDia(), ini = empieza(v.b), f = finDe(v.b), fin = f ? minutos(f) * 60 : null;
+      const cuando = desp !== 0 ? `a las ${esc(v.b.hora)}` : s < ini ? `empieza en ${hms(ini - s)}` : fin !== null && s >= fin ? 'ya pasó' : 'es ahora';
+      return `Viendo · ${cuando}${saltado(v.b.id) ? ' · no lo vas a hacer' : resuelto(v.b.id) ? ' · hecho' : ''}`;
     }
     case 'bloque': return textoEstado(v.a);
     case 'libre': return `Hecho · lo siguiente a las ${v.sig.hora}`;
     case 'descanso': return `Descanso · quedan ${hms(v.falta)}`;
     case 'proximo': return `Lo siguiente · empieza en ${mmss(v.falta)}`;
-    case 'fin': return 'Hecho · era lo último de hoy';
+    case 'fin': return desp === 0 ? 'Hecho · era lo último de hoy' : `${mayus(nombreDia())} · todo tachado`;
     default: return 'Hoy';
   }
 }
@@ -209,15 +247,15 @@ const horaFija = b => b.tipo === 'rezo' || (ajustes.hora_fija || []).some(t => s
 let idxPintado = -1, vistaPintada = '';
 function tic() {
   if (!raiz || raiz.hidden || !dia || saliendo) return;
-  if (hoyISO() !== fecha) { refrescar(); return; }
+  if (hoyISO() !== base) { refrescar(); return; }
   const v = vistaCentro();
   if (indiceAhora() !== idxPintado || claveVista(v) !== vistaPintada) { pintar(); entradaCentro(raiz); return; }
   const e = raiz.querySelector('#cuenta');
   if (e) e.textContent = textoVista(v);
   const sobran = raiz.querySelector('#sobran');
   if (sobran) sobran.textContent = minutosTexto(v.falta);
-  const barra = raiz.querySelector('.bl.actual .barra i');
-  if (barra && v.a?.p != null) barra.style.setProperty('--p', v.a.p.toFixed(4));
+  const barra = raiz.querySelector('.bl.actual .barra i'), a = infoAhora();
+  if (barra && a?.p != null) barra.style.setProperty('--p', a.p.toFixed(4));
 }
 
 // ---------- Cálculos ----------
@@ -250,10 +288,10 @@ const botonEditar = (acc, extra, etiqueta) => `<button type="button" class="edit
 function pintar() {
   raiz.classList.remove('entrando');   // repintar tras tocar algo nunca repite la entrada
   idxPintado = indiceAhora();
-  const v = vistaCentro(), a = v.a;
+  const v = vistaCentro();
   vistaPintada = claveVista(v);
-  raiz.innerHTML = `<div class="hoy">
-    ${tuDia(a)}
+  raiz.innerHTML = `${navDia()}<div class="hoy">
+    ${tuDia(desp === 0 ? infoAhora() : null)}
     <div class="principal">
       ${centro(v)}
       <div class="dos">${tarjetaTres()}${tarjetaSemana()}</div>
@@ -263,6 +301,18 @@ function pintar() {
   </div>`;
   recienMarcada = null;
   ajustarTitulo(raiz);
+}
+
+// ----- ‹ jueves 17 de diciembre › para cambiar de día -----
+function navDia() {
+  const d = deISO(fecha);
+  const texto = `${mayus(DIAS[diaSemana(fecha) - 1])} ${d.getDate()} de ${MESES[d.getMonth()]}`;
+  return `<nav class="dia-nav ap" aria-label="Cambiar de día">
+    <button type="button" class="flecha flecha-mini" data-acc="dia" data-d="-1" aria-label="Día anterior">${FLECHA_IZQ}</button>
+    <p class="dia-nav-t"><span>${esc(texto)}</span>${desp ? `<span class="etiqueta">${esc(nombreDia())}</span>` : ''}</p>
+    <button type="button" class="flecha flecha-mini" data-acc="dia" data-d="1" aria-label="Día siguiente">${FLECHA_DER}</button>
+    ${desp ? '<button type="button" class="boton peq" data-acc="dia" data-d="0">Hoy</button>' : ''}
+  </nav>`;
 }
 
 // ----- Centro: lo de ahora en grande y las 4 cifras -----
@@ -296,7 +346,7 @@ function centro(v) {
   switch (v.tipo) {
     case 'vacio':
       titulo = 'Día sin bloques';
-      frase = 'Aún no hay nada para hoy: añade un bloque en «Tu día» o pídele a Claude que te escriba el día.';
+      frase = `Aún no hay nada para ${esc(nombreDia())}: añade un bloque en «Tu día» o pídele a Claude que te escriba el día.`;
       botones = '<button type="button" class="boton principal-b" data-acc="nuevo-bloque">Añadir bloque</button>';
       break;
     case 'bloque': {
@@ -304,7 +354,7 @@ function centro(v) {
       titulo = a.b.titulo;
       frase = fraseBloque(a.b, a.finHora, a.modo === 'antes');
       botones = `${botonCompletar(a.b, hecho)}
-        <button type="button" class="boton" data-acc="pausar" ${a.modo === 'en' && !hecho ? '' : 'disabled'}>${a.pausado ? 'Reanudar' : 'Pausar'}</button>`;
+        ${desp === 0 ? `<button type="button" class="boton" data-acc="pausar" ${a.modo === 'en' && !hecho ? '' : 'disabled'}>${a.pausado ? 'Reanudar' : 'Pausar'}</button>` : ''}`;
       break;
     }
     case 'libre':
@@ -397,7 +447,7 @@ function tarjetaTres() {
       <span class="tres-n">${i + 1}</span><span class="tres-t">${esc(t.texto)}</span><span class="tres-e">${ESTADOS[e]}</span></button></li>`;
   }).join('');
   return `<section class="tarjeta ap">
-    <div class="tarjeta-cab"><h2>Las 3 de hoy</h2>${botonEditar('editar-tres', '', 'Editar las 3 de hoy')}</div>
+    <div class="tarjeta-cab"><h2>Las 3 ${esc(deDia())}</h2>${botonEditar('editar-tres', '', 'Editar las 3 de hoy')}</div>
     <ol class="lista-tres">${filas}</ol>
   </section>`;
 }
@@ -478,7 +528,7 @@ function calendario() {
 function tarjetaComidas() {
   const cs = dia.comidas, kcal = cs.reduce((s, c) => s + (Number(c.kcal) || 0), 0), prot = cs.reduce((s, c) => s + (Number(c.proteina) || 0), 0);
   return `<section class="tarjeta ap">
-    <div class="tarjeta-cab"><h2>Comidas de hoy</h2>${cs.length ? `<span class="etiqueta">${num(kcal)} kcal · ${num(prot)} g prot.</span>` : ''}</div>
+    <div class="tarjeta-cab"><h2>Comidas ${esc(deDia())}</h2>${cs.length ? `<span class="etiqueta">${num(kcal)} kcal · ${num(prot)} g prot.</span>` : ''}</div>
     ${cs.length ? `<ol class="bloques comidas">${cs.map(c => {
       const hecho = !!dia.hechos[c.id];
       return `<li class="bl${hecho ? ' hecho' : ''}">
@@ -489,7 +539,7 @@ function tarjetaComidas() {
         ${c.texto && !hecho ? `<p class="bl-txt">${esc(c.texto)}</p>` : ''}
         ${(c.kcal || c.proteina) && !hecho ? `<p class="bl-txt tenue">${c.kcal ? num(c.kcal) + ' kcal' : ''}${c.kcal && c.proteina ? ' · ' : ''}${c.proteina ? num(c.proteina) + ' g de proteína' : ''}</p>` : ''}
       </li>`;
-    }).join('')}</ol>` : '<p class="vacio">Aún no hay comidas para hoy.</p>'}
+    }).join('')}</ol>` : `<p class="vacio">Aún no hay comidas para ${esc(nombreDia())}.</p>`}
     <div class="acciones"><button type="button" class="boton peq" data-acc="nueva-comida">Añadir comida</button></div>
   </section>`;
 }
@@ -524,37 +574,69 @@ function tarjetaLlamadas() {
 }
 
 // ---------- Acciones ----------
-function alternarHecho(id) {
+// ---------- Guardar sin pisar lo que haya escrito Claude ----------
+// El día que se ve, si aún no existe en Supabase, se crea (sin pisar nada) antes de guardar en él
+function asegurarDia() {
+  if (existe) return;
+  crear('dias', { fecha, bloques: dia.bloques, comidas: dia.comidas, hechos: {}, nota: '', tres: [] });
+  existe = true;
+}
+
+// Tachar (true), «no lo voy a hacer» ("saltado") o quitar (null): solo viaja esa clave de «hechos»
+function ponerHecho(id, valor) {
+  asegurarDia();
+  if (valor == null) delete dia.hechos[id]; else dia.hechos[id] = valor;
+  marcarHecho(fecha, id, valor);
+}
+
+// Cambia bloques, comidas o «las 3» partiendo de lo último que hay en Supabase (por si Claude lo ha cambiado
+// desde que se abrió la página) y guarda SOLO esa columna. cambio(lista) devuelve la lista nueva y trabaja por id.
+async function cambiarDia(campo, cambio) {
+  const f = fecha;
+  const filas = await leer('dias', { filtro: q => q.eq('fecha', f), cache: 'dia:' + f });
+  if (f !== fecha) return;   // se cambió de día mientras se leía
+  const fresco = filas.find(d => d.fecha === f);
+  if (fresco) {
+    existe = true;
+    dia.bloques = normalizar(fresco.bloques, 'b');
+    dia.comidas = normalizar(fresco.comidas, 'c');
+    dia.hechos = fresco.hechos || {};
+    dia.tres = Array.isArray(fresco.tres) ? fresco.tres : [];
+  }
+  const nueva = cambio(dia[campo]);
+  dia[campo] = campo === 'tres' ? nueva : normalizar(nueva, campo === 'bloques' ? 'b' : 'c');
+  asegurarDia();
+  guardar('dias', { fecha: f, [campo]: dia[campo] });
+  pintar();
+}
+
+function alternarHecho(id, valor = true) {
   const v = vistaCentro();
-  const enCentro = (v.tipo === 'bloque' && v.a.modo !== 'antes' && v.a.b.id === id) || (v.tipo === 'proximo' && v.sig.id === id);
+  const enCentro = idCentro(v) === id;
   const esBloque = dia.bloques.some(b => b.id === id);
+  verId = null;   // al tachar o destachar, el centro vuelve siempre a la regla de «lo de ahora»
   if (!dia.hechos[id]) {   // tachar
-    dia.hechos[id] = true;
-    guardar('dias', { fecha, hechos: { ...dia.hechos } });
-    if (esBloque) localStorage.setItem(CLAVE_ULTIMO, JSON.stringify({ fecha, id }));
+    ponerHecho(id, valor);
+    if (esBloque && desp === 0) localStorage.setItem(CLAVE_ULTIMO, JSON.stringify({ fecha, id }));
     if (enCentro) salirYPintar(); else pintar();
     return;
   }
   // desmarcar
-  delete dia.hechos[id];
+  ponerHecho(id, null);
   const u = leerUltimo();
-  if (!esBloque || u?.fecha !== fecha || u.id !== id) { guardar('dias', { fecha, hechos: { ...dia.hechos } }); pintar(); return; }
-  // Es el que acabas de completar: si se había adelantado lo siguiente, vuelve a su hora de antes
+  if (!esBloque || u?.fecha !== fecha || u.id !== id) { pintar(); return; }
+  // Es el último que completaste: el centro vuelve a él y, si se había adelantado lo siguiente, vuelve a su hora
   localStorage.removeItem(CLAVE_ULTIMO);
-  let movido = false;
+  if (idCentro(vistaCentro()) !== id) verId = id;
   if (u.adelanto) {
     const ad = u.adelanto;
-    dia.bloques = dia.bloques.map(b => {
-      if (b.id === ad.sigId && b.hora === ad.nuevaHora) { movido = true; return { ...b, hora: ad.hora }; }
+    cambiarDia('bloques', bs => bs.map(b => {
+      if (b.id === ad.sigId && b.hora === ad.nuevaHora) return { ...b, hora: ad.hora };
       if (b.id === id && ad.recortado) return { ...b, hasta: ad.hasta };
       return b;
-    });
+    }));
   }
-  // El bloque central vuelve a él (en vivo si es lo de ahora; si no, mirándolo)
-  verId = null;
-  const w = vistaCentro();
-  if (!(w.tipo === 'bloque' && w.a.b.id === id)) verId = id;
-  if (movido) guardarBloques(); else { guardar('dias', { fecha, hechos: { ...dia.hechos } }); pintar(); }
+  pintar();
   entradaCentro(raiz);
 }
 
@@ -582,17 +664,15 @@ function salirYPintar() {
 // y lo que acabas de terminar se acorta hasta ahora si tenía «hasta» más tarde. Se guarda en Supabase.
 function adelantarSiguiente() {
   const v = vistaCentro();
-  if (!['libre', 'descanso'].includes(v.tipo) || horaFija(v.sig)) return;
-  const ahora = aHora(minutosAhora());
+  if (desp !== 0 || !['libre', 'descanso'].includes(v.tipo) || horaFija(v.sig)) return;
+  const ahora = aHora(minutosAhora()), sigId = v.sig.id, actId = v.a.b.id;
   const recortado = !!(v.a.b.hasta && minutos(v.a.b.hasta) > minutos(ahora));
   // Se apunta cómo estaba, para devolverlo a su hora si desmarcas lo que acababas de completar
-  localStorage.setItem(CLAVE_ULTIMO, JSON.stringify({ fecha, id: v.a.b.id,
-    adelanto: { sigId: v.sig.id, hora: v.sig.hora, nuevaHora: ahora, recortado, hasta: v.a.b.hasta ?? null } }));
-  dia.bloques = dia.bloques.map(b => b.id === v.sig.id ? { ...b, hora: ahora }
-    : b.id === v.a.b.id && recortado ? { ...b, hasta: ahora } : b);
+  localStorage.setItem(CLAVE_ULTIMO, JSON.stringify({ fecha, id: actId,
+    adelanto: { sigId, hora: v.sig.hora, nuevaHora: ahora, recortado, hasta: v.a.b.hasta ?? null } }));
   localStorage.removeItem(CLAVE_DESCANSO);
-  guardarBloques();
-  entradaCentro(raiz);
+  cambiarDia('bloques', bs => bs.map(b => b.id === sigId ? { ...b, hora: ahora }
+    : b.id === actId && recortado ? { ...b, hasta: ahora } : b)).then(() => entradaCentro(raiz));
 }
 
 function alternarDescanso(empezar) {
@@ -601,12 +681,6 @@ function alternarDescanso(empezar) {
   else localStorage.removeItem(CLAVE_DESCANSO);
   pintar();
   entradaCentro(raiz);
-}
-
-function guardarBloques() {
-  dia.bloques = normalizar(dia.bloques, 'b');
-  guardar('dias', { fecha, bloques: dia.bloques, comidas: dia.comidas, hechos: dia.hechos, nota: dia.nota || '', tres: dia.tres });
-  pintar();
 }
 
 // Pausar congela la cuenta atrás y la barra del bloque; Reanudar vuelve al reloj real
@@ -642,14 +716,18 @@ function alHacerClic(e) {
       break;
     }
     case 'tres': {
-      const i = Number(el.dataset.i);
-      dia.tres = dia.tres.map((t, j) => {
-        if (j !== i) return t;
-        const estado = SIGUIENTE[estadoDe(t)];
-        return { ...t, estado, hecho: estado === 'hecho' };
-      });
-      guardar('dias', { fecha, tres: dia.tres });
-      pintar();
+      // Se busca por su texto en lo último de Supabase (Claude puede haber cambiado el orden)
+      const t0 = dia.tres[Number(el.dataset.i)];
+      if (!t0) break;
+      const estado = SIGUIENTE[estadoDe(t0)];
+      cambiarDia('tres', ts => ts.map(t => t.texto === t0.texto ? { ...t, estado, hecho: estado === 'hecho' } : t));
+      break;
+    }
+    case 'dia': {
+      const d = Number(el.dataset.d);
+      desp = d === 0 ? 0 : desp + d;
+      verId = null;
+      refrescar().then(() => entradaCentro(raiz));
       break;
     }
     case 'editar-tres': formularioTres(); break;
@@ -657,7 +735,7 @@ function alHacerClic(e) {
     case 'nuevo-bloque': formularioBloque(null); break;
     case 'editar-bloque': formularioBloque(dia.bloques.find(b => b.id === id)); break;
     case 'desmarcar':
-      if (confirm('¿Desmarcar todos los bloques y comidas de hoy?')) { dia.hechos = {}; guardar('dias', { fecha, hechos: {} }); pintar(); }
+      if (confirm(`¿Desmarcar todos los bloques y comidas de ${nombreDia()}?`)) { Object.keys(dia.hechos).forEach(k => ponerHecho(k, null)); verId = null; pintar(); }
       break;
     case 'guardar-plantilla': {
       const nombre = DIAS[diaSemana(fecha) - 1], plural = DIAS_PLURAL[diaSemana(fecha) - 1];
@@ -705,15 +783,14 @@ function formularioTres() {
     titulo: 'Las 3 de hoy',
     campos: [0, 1, 2].map(i => ({ nombre: 't' + i, etiqueta: `${i + 1}. ${['Lo primero', 'Lo segundo', 'Lo tercero'][i]}`, valor: t(i) })),
     alGuardar: v => {
-      // Si una no cambia de texto, conserva su estado
-      dia.tres = [0, 1, 2].map(i => {
+      // Si una no cambia de texto, conserva su estado (y los demás campos, como su bloque)
+      cambiarDia('tres', ts => [0, 1, 2].map(i => {
         const txt = v['t' + i];
         if (!txt) return null;
-        const estado = txt === t(i) ? estadoDe(dia.tres[i]) : 'pendiente';
-        return { texto: txt, estado, hecho: estado === 'hecho' };
-      }).filter(Boolean);
-      guardar('dias', { fecha, tres: dia.tres });
-      pintar();
+        const antes = ts.find(x => x.texto === txt);
+        if (antes) return antes;
+        return { texto: txt, estado: 'pendiente', hecho: false };
+      }).filter(Boolean));
     },
   });
 }
@@ -730,14 +807,13 @@ function formularioBloque(b) {
       { nombre: 'motivo', etiqueta: 'Por qué importa (opcional)', valor: b?.motivo || '' },
     ],
     alGuardar: v => {
-      const nuevo = { id: b?.id || nuevoId('b'), hora: v.hora, hasta: v.hasta || null, tipo: v.tipo, titulo: v.titulo, detalles: v.detalles, motivo: v.motivo || null };
-      dia.bloques = b ? dia.bloques.map(x => x.id === b.id ? nuevo : x) : [...dia.bloques, nuevo];
-      guardarBloques();
+      const cambios = { hora: v.hora, hasta: v.hasta || null, tipo: v.tipo, titulo: v.titulo, detalles: v.detalles, motivo: v.motivo || null };
+      // Editar: se cambian solo los campos del formulario y se conserva lo demás (p. ej. campos que añada Claude)
+      cambiarDia('bloques', bs => b ? bs.map(x => x.id === b.id ? { ...x, ...cambios } : x) : [...bs, { id: nuevoId('b'), ...cambios }]);
     },
     alBorrar: b ? () => {
-      dia.bloques = dia.bloques.filter(x => x.id !== b.id);
-      delete dia.hechos[b.id];
-      guardarBloques();
+      if (dia.hechos[b.id]) ponerHecho(b.id, null);
+      cambiarDia('bloques', bs => bs.filter(x => x.id !== b.id));
     } : null,
   });
 }
@@ -772,16 +848,12 @@ function formularioComida(c) {
       { nombre: 'proteina', etiqueta: 'Gramos de proteína (aprox.)', tipo: 'number', valor: c?.proteina ?? '' },
     ],
     alGuardar: v => {
-      const nueva = { id: c?.id || nuevoId('c'), hora: v.hora, titulo: v.titulo, texto: v.texto, kcal: v.kcal, proteina: v.proteina };
-      dia.comidas = normalizar(c ? dia.comidas.map(x => x.id === c.id ? nueva : x) : [...dia.comidas, nueva], 'c');
-      guardar('dias', { fecha, comidas: dia.comidas });
-      pintar();
+      const cambios = { hora: v.hora, titulo: v.titulo, texto: v.texto, kcal: v.kcal, proteina: v.proteina };
+      cambiarDia('comidas', cs => c ? cs.map(x => x.id === c.id ? { ...x, ...cambios } : x) : [...cs, { id: nuevoId('c'), ...cambios }]);
     },
     alBorrar: c ? () => {
-      dia.comidas = dia.comidas.filter(x => x.id !== c.id);
-      delete dia.hechos[c.id];
-      guardar('dias', { fecha, comidas: dia.comidas, hechos: dia.hechos });
-      pintar();
+      if (dia.hechos[c.id]) ponerHecho(c.id, null);
+      cambiarDia('comidas', cs => cs.filter(x => x.id !== c.id));
     } : null,
   });
 }

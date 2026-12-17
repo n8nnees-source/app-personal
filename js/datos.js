@@ -62,7 +62,13 @@ const idFila = (tabla, fila) => tabla + '|' + CLAVES[tabla].map(c => fila[c]).jo
 function conCola(tabla, filas) {
   const res = filas.map(f => ({ ...f }));
   for (const x of cola().filter(x => x.tabla === tabla)) {
+    if (x.op === 'hecho') {   // un solo tick pendiente: se aplica sobre el día que venga
+      const d = res.find(f => f.fecha === x.fila.fecha);
+      if (d) { d.hechos = { ...(d.hechos || {}) }; if (x.fila.valor == null) delete d.hechos[x.fila.id]; else d.hechos[x.fila.id] = x.fila.valor; }
+      continue;
+    }
     const i = res.findIndex(f => idFila(tabla, f) === x.k);
+    if (x.op === 'crear') { if (i < 0) res.push({ ...x.fila }); continue; }   // crear no pisa lo que ya hay
     if (x.op === 'borrar') { if (i >= 0) res.splice(i, 1); }
     else if (i >= 0) Object.assign(res[i], x.fila);
     else res.push({ ...x.fila });
@@ -102,8 +108,28 @@ export function guardar(tabla, fila) {
   const c = cola();
   const k = idFila(tabla, fila);
   const i = c.findIndex(x => x.k === k);
-  if (i >= 0 && c[i].op === 'guardar') c[i].fila = { ...c[i].fila, ...fila };
+  if (i >= 0 && (c[i].op === 'guardar' || c[i].op === 'crear')) c[i].fila = { ...c[i].fila, ...fila };
   else { if (i >= 0) c.splice(i, 1); c.push({ k, tabla, op: 'guardar', fila: { ...fila } }); }
+  escribirLocal('cola', c);
+  programarEnvio();
+}
+
+// crear('dias', {...}): crea la fila solo si no existe en Supabase; si ya existe (la ha escrito Claude), no la toca
+export function crear(tabla, fila) {
+  const c = cola(), k = idFila(tabla, fila);
+  if (c.some(x => x.k === k)) return;
+  c.push({ k, tabla, op: 'crear', fila: { ...fila } });
+  escribirLocal('cola', c);
+  programarEnvio();
+}
+
+// Tacha o destacha UNA cosa del día sin mandar el día entero: en Supabase solo cambia esa clave de «hechos».
+// valor: true (hecho), "saltado" (no lo voy a hacer) o null (quitar)
+export function marcarHecho(fecha, id, valor) {
+  const c = cola(), k = `hecho|${fecha}|${id}`;
+  const i = c.findIndex(x => x.k === k);
+  if (i >= 0) c.splice(i, 1);
+  c.push({ k, tabla: 'dias', op: 'hecho', fila: { fecha, id, valor } });
   escribirLocal('cola', c);
   programarEnvio();
 }
@@ -132,8 +158,11 @@ export async function enviarCola() {
     while (c.length) {
       const x = c[0];
       let r;
-      if (x.op === 'guardar') {
-        r = await sb.from(x.tabla).upsert({ ...x.fila, user_id: uid }, { onConflict: ['user_id', ...CLAVES[x.tabla]].join(',') });
+      if (x.op === 'guardar' || x.op === 'crear') {
+        r = await sb.from(x.tabla).upsert({ ...x.fila, user_id: uid },
+          { onConflict: ['user_id', ...CLAVES[x.tabla]].join(','), ignoreDuplicates: x.op === 'crear' });
+      } else if (x.op === 'hecho') {
+        r = await sb.rpc('poner_hecho', { p_fecha: x.fila.fecha, p_id: x.fila.id, p_valor: x.fila.valor });
       } else {
         let q = sb.from(x.tabla).delete().eq('user_id', uid);
         for (const col of CLAVES[x.tabla]) q = q.eq(col, x.fila[col]);

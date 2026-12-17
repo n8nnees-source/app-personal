@@ -34,8 +34,15 @@ Antes de cada `git push`, busca textos personales en la carpeta.
 - Al tachar el bloque actual: si lo siguiente empieza en más de 2 min, «Hecho. Te sobran X minutos» con «Empezar lo siguiente ya»
   (cambia su `hora` a la actual y guarda) o «Descanso» (solo en el dispositivo). No se adelantan los rezos ni los bloques cuyo título
   empieza por un texto de `ajustes.datos.hora_fija` (lista en Supabase: así ningún nombre personal va en el código).
-- Las flechas ‹ › y tocar una fila de «Tu día» solo cambian lo que se ve en el centro (el circulito de la fila marca hecho).
+- Bloque central: el primer bloque SIN tachar cuya hora ya pasó; si no hay ninguno, lo siguiente que toca.
+  «Hecho · te sobran…» solo sale si lo último empezado está tachado y no queda nada anterior pendiente.
+- Las flechas ‹ › del título y tocar una fila de «Tu día» solo cambian lo que se ve en el centro (el circulito de la fila marca hecho).
   Desmarcar lo último completado vuelve a ello y deshace «Empezar lo siguiente ya» (se recuerda en el dispositivo).
+  Tachar o destachar siempre devuelve el centro a la regla de arriba.
+- Las ‹ › junto a la fecha (arriba de Hoy) cambian de día. Mirar otro día no crea su fila: se crea (con `crear`, que no pisa) al tocar algo.
+- Guardar sin pisar a Claude: un tick va por la función `poner_hecho(p_fecha, p_id, p_valor)` (solo cambia esa clave de `hechos`);
+  bloques, comidas y «las 3» se vuelven a leer de Supabase justo antes de guardar y se guarda solo esa columna (`cambiarDia` en `hoy.js`).
+  Hoy se relee al volver a la pestaña y cada 3 minutos.
 - Casillas del día: se gana el día con `ajustes.datos.casillas_para_ganar` (9) marcadas.
 - `sw.js` usa «primero la red» sin caché del navegador: los cambios de archivos se ven solos. Sube `VERSION` solo si cambias `sw.js`; al detectarlo, la app se recarga sola una vez.
 - Estilos: `[hidden]` lleva `display: none !important`; no lo quites (si no, `display: grid/flex` anula `hidden`).

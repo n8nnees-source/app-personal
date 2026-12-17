@@ -129,3 +129,16 @@ begin
     execute format('revoke all on public.%I from anon', t);
   end loop;
 end $$;
+
+-- Tacha o destacha UNA cosa del día sin reescribir el resto de la fila (la app la usa en cada tick).
+-- p_valor: true, "saltado" o null (quitar). security invoker: la RLS sigue mandando.
+create or replace function public.poner_hecho(p_fecha date, p_id text, p_valor jsonb)
+returns void language sql security invoker set search_path = '' as $$
+  update public.dias
+     set hechos = case when p_valor is null or p_valor = 'null'::jsonb or p_valor = 'false'::jsonb
+                       then hechos - p_id else hechos || jsonb_build_object(p_id, p_valor) end,
+         actualizado = now()
+   where user_id = (select auth.uid()) and fecha = p_fecha;
+$$;
+revoke execute on function public.poner_hecho(date, text, jsonb) from public, anon;
+grant execute on function public.poner_hecho(date, text, jsonb) to authenticated;
