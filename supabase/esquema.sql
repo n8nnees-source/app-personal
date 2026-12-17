@@ -232,5 +232,5 @@ create table public.salud (
 -- Claves del atajo: solo su huella sha256, en un esquema que la API no enseña
 create table privado.salud_tokens (hash text primary key, user_id uuid not null references auth.users on delete cascade, creado timestamptz not null default now());
 -- public.guardar_salud(p_token text, p_datos jsonb): security definer; comprueba la clave, guarda en salud
--- (sueño hoy, pasos_ayer en el día anterior) y marca las casillas de sueño (>= 7 h) y pasos (>= 10.000).
--- Código completo en la migración «salud_y_atajo» de Supabase.
+-- (sueño hoy, pasos_ayer en el día anterior, pasos_hoy hoy guardando el mayor) y marca las casillas de sueño (>= 7 h)
+-- y pasos (>= 10.000) del día que toque. Código completo en las migraciones «salud_y_atajo» y «guardar_salud_pasos_hoy».

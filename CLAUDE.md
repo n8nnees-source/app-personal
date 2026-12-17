@@ -112,7 +112,7 @@ Tabla `agua` (clave `user_id` + `fecha`): `ml`. Se suma con `sumar_agua(p_fecha,
 3,5 L, o 4 L si el día tiene un bloque de gimnasio (título con gimnasio/gym/entreno o el nombre de una rutina). Se cambian con `ajustes.datos.agua` (`meta`, `meta_gimnasio`, `casilla`).
 Tabla `pesos` (clave `user_id` + `fecha`): `kg` (30–250).
 Tabla `salud` (clave `user_id` + `fecha`): `horas_sueno`, `profundo`, `ligero`, `rem` (horas), `pasos`, `pulso_reposo`. La escribe el atajo del iPhone
-con la función `guardar_salud(p_token, p_datos)` (clave en `privado.salud_tokens`, solo su huella). Hoy enseña «Día ligero» (< 6 h),
+con la función `guardar_salud(p_token, p_datos)` (`pasos_ayer` va al día anterior; `pasos_hoy` a hoy, guardando el mayor, y tacha «pasos» de hoy al llegar a la meta) (clave en `privado.salud_tokens`, solo su huella). Hoy enseña «Día ligero» (< 6 h),
 «normal» (6–7 h) o «completo» (≥ 7 h). Ids y metas de las casillas que marca: `ajustes.datos.salud` (por defecto `sueno`, `pasos`, 7 h, 10.000).
 
 «Cambio de planes» (Hoy): la Edge Function `supabase/functions/cambio-de-planes` (verify_jwt, lee y escribe con la sesión del usuario)
