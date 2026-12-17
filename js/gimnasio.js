@@ -332,6 +332,7 @@ async function empezar(id) {
   const inicio = new Date().toISOString();
   ses = { id: 'app-' + Date.now().toString(36), rutina: r.id, nombre: r.nombre, inicio, ejercicios: r.ejercicios.map(e => ({ nombre: e.nombre, filas: [] })) };
   guardar('entrenos', { id: ses.id, fecha: hoyISO(), rutina: r.id, inicio, fuente: 'app' });
+  window.dispatchEvent(new CustomEvent('entreno-empezado'));   // el calendario del gimnasio lo marca a medias
   activarAudio();
   await cargarSeries();
   ses.ejercicios = r.ejercicios.map(e => nuevoEjercicio(e.nombre, e.series));

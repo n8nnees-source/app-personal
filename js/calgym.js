@@ -1,6 +1,7 @@
 // Calendario de gimnasio (vista de año, como el de Hevy). Sale en Progreso y en Plan › Entreno.
 // Quien lo use deja un hueco <section data-calgym></section> y llama a pintarCalGym(hueco) después de pintar.
-// Los datos (tabla entrenos) se cargan una vez y se comparten; al terminar un entreno se recargan solos.
+// Los datos (tabla entrenos) se cargan una vez y se comparten; al empezar, terminar o descartar un entreno se recargan solos.
+// Día relleno en cereza = entreno terminado (tiene fin); solo con borde = empezado o en pausa (sin fin). Las cifras cuentan solo los terminados.
 import { leer } from './datos.js';
 import { hoyISO, deISO, sumarDias, diaSemana, lunesDe, MESES, MESES_CORTOS, DIAS } from './fechas.js';
 import { esc, num, flechaSVG, FLECHA_IZQ, FLECHA_DER } from './ui.js';
@@ -15,6 +16,7 @@ export async function recargarCalGym() {
   repintar();
 }
 window.addEventListener('entreno-terminado', () => recargarCalGym());
+window.addEventListener('entreno-empezado', () => recargarCalGym());
 
 const repintar = () => document.querySelectorAll('[data-calgym]').forEach(pintarCalGym);
 
@@ -40,7 +42,8 @@ function html() {
   const hoy = hoyISO(), lunes = lunesDe(hoy);
   const porDia = new Map();
   for (const e of entrenos) { const l = porDia.get(e.fecha) || []; l.push(e); porDia.set(e.fecha, l); }
-  const dias = new Set(porDia.keys());
+  const terminado = f => porDia.get(f)?.some(e => e.fin);
+  const dias = new Set([...porDia.keys()].filter(terminado));
   const delAnio = [...dias].filter(f => f.startsWith(anio + '-')).length;
   const semana = [...dias].filter(f => f >= lunes && f <= sumarDias(lunes, 6)).length;
   const r = racha(dias);
@@ -52,9 +55,10 @@ function html() {
     let celdas = '';
     for (let d = 1; d <= nDias; d++) {
       const f = `${anio}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      const es = porDia.get(f), cl = `cg-d${es ? ' si' : ''}${f === hoy ? ' hoy' : ''}`;
+      const es = porDia.get(f), fin = es && terminado(f);
+      const cl = `cg-d${es ? (fin ? ' si' : ' medias') : ''}${f === hoy ? ' hoy' : ''}`;
       celdas += es
-        ? `<button type="button" class="${cl}" data-acc="cg-dia" data-f="${f}" aria-label="${d} de ${MESES[m]}: ${esc(es.map(x => nombreRutina(x.rutina)).join(' y '))}"></button>`
+        ? `<button type="button" class="${cl}" data-acc="cg-dia" data-f="${f}" aria-label="${d} de ${MESES[m]}: ${esc(es.map(x => nombreRutina(x.rutina)).join(' y '))}${fin ? '' : ', a medias'}"></button>`
         : `<span class="${cl}"${f === hoy ? ' aria-label="Hoy"' : ''}></span>`;
     }
     return `<div class="cg-mes"><p class="cg-nombre">${MESES_CORTOS[m]}</p><div class="cg-rejilla">${huecos}${celdas}</div></div>`;
