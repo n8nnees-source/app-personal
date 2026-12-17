@@ -130,11 +130,17 @@ sin «In Bed» ni «Awake», sin solapes ni duplicados y solo el bloque principa
 los tramos se guardan en `salud.sueno_bruto` y `privado.recalcular_sueno(uid, fecha)` rehace un día; `pasos_ayer` va al día anterior; `pasos_hoy` a hoy, guardando el mayor, y tacha «pasos» de hoy al llegar a la meta) (clave en `privado.salud_tokens`, solo su huella). Hoy enseña «Día ligero» (< 6 h),
 «normal» (6–7 h) o «completo» (≥ 7 h). Ids y metas de las casillas que marca: `ajustes.datos.salud` (por defecto `sueno`, `pasos`, 7 h, 10.000).
 
-«Cambio de planes» (Hoy): la Edge Function `supabase/functions/cambio-de-planes` (verify_jwt, lee y escribe con la sesión del usuario)
-llama a Claude (`claude-haiku-5-5`, máximo 1500 tokens, herramienta `guardar_dia` forzada) y guarda solo `dias.bloques`.
-Fijos (los decide el servidor y se reponen tal cual con su id): lo tachado siempre; rezos, comidas y gimnasio salvo que el cambio los nombre.
-Claude solo devuelve los bloques que se pueden mover (sin «detalles»: se conservan los de antes).
-La clave es el secreto `ANTHROPIC_API_KEY` de Supabase (nunca en la página); si falta, la caja lo dice. Secreto opcional `DUENO_ID` (uid permitido).
+«Habla con tu app» (Hoy, sustituye a «Cambio de planes»; la función vieja `cambio-de-planes` ya no se usa): chat con la Edge Function
+`supabase/functions/asistente` (verify_jwt, lee y escribe con la sesión). Claude `claude-haiku-5-5`, sin pensar, máx. 1500 tokens por respuesta,
+6 llamadas a herramientas por mensaje y solo los últimos 10 mensajes. Conversación en la tabla `chat_mensajes` (`conversacion`, `rol` usuario|asistente,
+`texto`, `entrada`/`salida` = tokens para el gasto del mes, `propuesta` jsonb, `estado` pendiente|aplicada|cancelada|fallida); «Nueva conversación» = otro id.
+La app manda la hora actual, hoy y el día que se está viendo. Nada se guarda sin «Aplicar»: lo que Claude cambia se simula y queda como propuesta
+(resumen legible + pasos); `{aplicar: id}` repite los pasos sobre los datos de ese momento y `{cancelar: id}` la descarta. Tras aplicar, Hoy se relee.
+Reglas del servidor (`reglas.ts`, probadas fuera con Node): lo tachado no se cambia ni se destacha; rezos a su hora; comidas con cantidades, kcal y proteína;
+una comida se cambia entera (título y detalles del bloque + su entrada de «Comidas de hoy», emparejadas por la hora, ±45 min);
+si un bloque se mueve, los siguientes que se pisen se empujan detrás (lo tachado y los rezos no se mueven, y la comida va con su bloque).
+Las reglas personales (dieta…) están en `ajustes.datos.asistente.reglas`, nunca en el código.
+La clave es el secreto `ANTHROPIC_API_KEY` de Supabase (nunca en la página); si falta, el chat lo dice. Secreto opcional `DUENO_ID` (uid permitido).
 Se publica con el conector (deploy_edge_function), no hay CLI de Supabase en este equipo.
 
 Añadir un bloque al final: `update dias set bloques = bloques || '[{…}]'::jsonb, actualizado = now() where user_id = '<uid>' and fecha = '…';`

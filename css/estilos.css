@@ -166,11 +166,35 @@ details ul { margin: 2px 0 6px; padding-left: 18px; font-size: 14px; color: var(
 .dia-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .dia-nav-t { display: flex; align-items: baseline; gap: 10px; font: 800 18px/1.1 var(--serif); color: var(--hi); padding: 0 4px; }
 .dia-nav .boton { margin-left: auto; }
-/* Cambio de planes */
-.cambio-form { display: flex; flex-direction: column; gap: 10px; }
-.cambio-form textarea { min-height: 3.2em; }
-.cambio-msg { margin: 10px 0 4px; color: var(--ink2); }
-.cambio-msg.error { color: var(--accink); }
+/* Habla con tu app (chat) */
+.chat .tarjeta-cab .enlace { margin-left: auto; font-size: 13px; }
+.chat-lista { list-style: none; margin: 0 0 12px; padding: 0 2px 0 0; display: flex; flex-direction: column; gap: 8px;
+  max-height: min(52vh, 420px); overflow-y: auto; overscroll-behavior: contain; }
+.chat-m { max-width: 86%; padding: 9px 12px; border-radius: var(--r); border: 1px solid var(--line); }
+.chat-m p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-m.yo { align-self: flex-end; background: var(--surf2); border-color: var(--line2); color: var(--hi); }
+.chat-m.app { align-self: flex-start; background: none; color: var(--ink); }
+.chat-m.error p { color: var(--accink); }
+.chat-m.pensando p { color: var(--mute); animation: latir 1.2s var(--curva) infinite alternate; }
+.chat-hecho { display: block; margin-top: 6px; font-size: 12px; color: var(--mute); }
+/* Propuesta de cambios: resumen + Aplicar / Cancelar */
+.chat-m.app:has(.chat-prop) { max-width: 100%; align-self: stretch; }
+.chat-prop { list-style: none; margin: 8px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--hi); }
+.chat-prop li { padding-left: 14px; position: relative; overflow-wrap: anywhere; }
+.chat-prop li::before { content: ""; position: absolute; left: 0; top: .6em; width: 6px; height: 6px; border-radius: 50%; background: var(--acc); }
+.chat-prop.cerrada { color: var(--ink2); }
+.chat-prop.cerrada li::before { background: var(--faint); }
+.chat-acc { display: flex; gap: 8px; margin-top: 10px; }
+.chat-acc .boton { flex: 1; }
+.chat-estado { display: block; margin-top: 8px; font-size: 13px; color: var(--mute); }
+.chat-estado.aplicada { color: var(--ink); }
+.chat-vacio { margin: 0 0 12px; }
+.chat-form { display: flex; gap: 8px; align-items: flex-end; }
+.chat-form .campo { flex: 1; margin: 0; }
+.chat-form textarea { min-height: 2.8em; max-height: 9em; }
+.chat-gasto { margin: 8px 0 0; font-variant-numeric: tabular-nums; }
+.chat-m.recien { animation: aparecer 240ms var(--curva-entrada) both; }
+@keyframes latir { from { opacity: .45; } to { opacity: 1; } }
 /* Tipo de día según el sueño */
 .chip-dia { height: 32px; padding: 0 12px; border-radius: var(--r); border: 1px solid var(--line2); background: none; color: var(--ink2); font: 400 13px var(--sans); cursor: pointer; }
 .chip-dia.dia-completo { color: var(--hi); border-color: var(--mute); }
