@@ -31,6 +31,7 @@ let base = null;                // el día de hoy (cambia a las 5:00)
 let desp = 0;                   // qué día se ve: 0 = hoy, 1 = mañana, -1 = ayer…
 let existe = false;             // si el día que se ve ya tiene su fila en Supabase
 let fecha, dia, foco = '', habitos = [], marcas = {}, llamadas = [], ajustes = {};
+let salud = null;               // sueño de la noche anterior (tabla salud, lo manda el atajo del iPhone)
 let siguiente = null;            // el día después del que se ve: { fecha, plan, eventos } para la tarjeta «Mañana»
 let verCasillasDe = 0;          // 0 = hoy, 1 = ayer
 let editandoCasillas = false;
@@ -71,7 +72,7 @@ export async function refrescar() {
   const turno = ++leyendo;
   const ds = diaSemana(fecha), lunes = lunesDe(fecha);
   const fSig = sumarDias(fecha, 1);
-  const [filasDia, plantilla, rezos, sem, hab, hd, ll, aj, planSig, evSig] = await Promise.all([
+  const [filasDia, plantilla, rezos, sem, hab, hd, ll, aj, planSig, evSig, sal] = await Promise.all([
     leer('dias', { filtro: q => q.eq('fecha', fecha), cache: 'dia:' + fecha }),
     leer('plantillas', { filtro: q => q.eq('dia_semana', ds), cache: 'plantilla:' + ds }),
     leer('rezos', { filtro: q => q.eq('fecha', fecha), cache: 'rezos:' + fecha }),
@@ -82,6 +83,7 @@ export async function refrescar() {
     leer('ajustes'),
     planes(fSig, fSig),
     leer('eventos', { filtro: q => q.eq('fecha', fSig), cache: 'eventos:' + fSig }),
+    leer('salud', { filtro: q => q.eq('fecha', fecha), cache: 'salud:' + fecha }),
   ]);
   if (turno !== leyendo || saliendo) return;   // llegó otra lectura más nueva, o el titular se está yendo
   dia = filasDia.find(d => d.fecha === fecha);
@@ -104,6 +106,7 @@ export async function refrescar() {
   marcas = Object.fromEntries(hd.map(f => [f.fecha, f.marcadas || {}]));
   llamadas = ll;
   ajustes = aj[0]?.datos ?? {};
+  salud = sal.find(s => s.fecha === fecha) ?? null;
   siguiente = { fecha: fSig, plan: planSig[fSig], eventos: evSig.filter(e => e.tipo !== 'cancelado') };
   pintar();
 }
@@ -305,7 +308,18 @@ function navDia() {
     <p class="dia-nav-t"><span>${esc(texto)}</span>${desp ? `<span class="etiqueta">${esc(nombreDia())}</span>` : ''}</p>
     <button type="button" class="flecha flecha-mini" data-acc="dia" data-d="1" aria-label="Día siguiente">${FLECHA_DER}</button>
     ${desp ? '<button type="button" class="boton peq" data-acc="dia" data-d="0">Hoy</button>' : ''}
+    ${chipSueno()}
   </nav>`;
+}
+
+// ----- Tipo de día según el sueño: ligero (menos de 6 h), normal (6 a 7 h) o completo (7 h o más) -----
+const horasTexto = h => { const m = Math.round(Number(h) * 60); return `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}`; };
+export const tipoDia = h => h == null ? null : Number(h) < 6 ? 'ligero' : Number(h) < 7 ? 'normal' : 'completo';
+function chipSueno() {
+  const t = tipoDia(salud?.horas_sueno);
+  if (!t) return '';
+  const fases = [['profundo', 'profundo'], ['ligero', 'ligero'], ['rem', 'REM']].filter(([k]) => salud[k] != null).map(([k, n]) => `${horasTexto(salud[k])} ${n}`).join(' · ');
+  return `<button type="button" class="chip-dia dia-${t}" data-acc="sueno" aria-label="Día ${t}: has dormido ${horasTexto(salud.horas_sueno)}${fases ? '. ' + fases : ''}">Día ${t} · ${horasTexto(salud.horas_sueno)} de sueño</button>`;
 }
 
 // ----- Centro: lo de ahora en grande y las 4 cifras -----
@@ -728,6 +742,11 @@ function alHacerClic(e) {
   switch (acc) {
     case 'hecho': alternarHecho(id); break;
     case 'saltar': alternarHecho(id, 'saltado'); break;
+    case 'sueno': {
+      const f = [['profundo', 'Profundo'], ['ligero', 'Ligero'], ['rem', 'REM']].filter(([k]) => salud?.[k] != null).map(([k, n]) => `${n}: ${horasTexto(salud[k])}`);
+      alert([`Sueño: ${horasTexto(salud.horas_sueno)} (día ${tipoDia(salud.horas_sueno)})`, ...f, salud.pasos != null ? `Pasos: ${num(salud.pasos)}` : '', salud.pulso_reposo ? `Pulso en reposo: ${salud.pulso_reposo}` : ''].filter(Boolean).join('\n'));
+      break;
+    }
     case 'pausar': alternarPausa(); break;
     case 'adelantar': adelantarSiguiente(); break;
     case 'descanso': alternarDescanso(true); break;

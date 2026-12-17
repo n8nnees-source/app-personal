@@ -164,6 +164,10 @@ details ul { margin: 2px 0 6px; padding-left: 18px; font-size: 14px; color: var(
 .dia-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .dia-nav-t { display: flex; align-items: baseline; gap: 10px; font: 400 22px/1.1 var(--serif); color: var(--hi); padding: 0 4px; }
 .dia-nav .boton { margin-left: auto; }
+/* Tipo de día según el sueño */
+.chip-dia { height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line2); background: none; color: var(--ink2); font: 400 13px var(--sans); cursor: pointer; }
+.chip-dia.dia-completo { color: var(--hi); border-color: var(--mute); }
+.chip-dia.dia-ligero { color: var(--accink); border-color: var(--acc); }
 .punto-final { color: var(--acc); font-style: normal; }
 .linea { display: block; width: 44%; height: 3px; border-radius: 2px; background: var(--acc); margin: 18px 0 20px; transform-origin: left; }
 .entradilla { font-size: 18px; line-height: 1.45; color: var(--ink2); max-width: 58ch; }

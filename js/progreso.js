@@ -1,4 +1,4 @@
-// Pestaña «Progreso»: peso con su media semanal (tabla pesos), rachas de las casillas (habitos_dia)
+// Pestaña «Progreso»: peso con su media semanal (tabla pesos), sueño (tabla salud), rachas de las casillas (habitos_dia)
 // y una gráfica por ejercicio (tabla entrenos, que se rellenará desde Hevy). Ningún dato personal aquí.
 import { leer, guardar } from './datos.js';
 import { hoyISO, sumarDias, lunesDe, deISO, MESES_CORTOS } from './fechas.js';
@@ -8,7 +8,7 @@ import { hueco, limpiar, dibujar } from './grafica.js';
 import { entrada, ajustarTitulo } from './movimiento.js';
 
 const SEMANAS = 16;   // la gráfica de peso enseña las últimas 16 semanas
-let raiz = null, pesos = [], habitos = [], marcas = {}, entrenos = [], ejercicio = null;
+let raiz = null, pesos = [], habitos = [], marcas = {}, entrenos = [], ejercicio = null, salud = [];
 
 export async function montar(el) {
   raiz = el;
@@ -22,16 +22,18 @@ export async function montar(el) {
 export async function refrescar() {
   if (!raiz) return;
   const hoy = hoyISO();
-  const [ps, hab, hd, ents] = await Promise.all([
+  const [ps, hab, hd, ents, sal] = await Promise.all([
     leer('pesos', { orden: 'fecha' }),
     leer('habitos', { orden: 'orden' }),
     leer('habitos_dia', { filtro: q => q.gte('fecha', sumarDias(hoy, -400)), cache: 'habitos_dia' }),
     leer('entrenos', { orden: 'fecha' }),
+    leer('salud', { filtro: q => q.gte('fecha', sumarDias(hoy, -29)), cache: 'salud:30' }),
   ]);
   pesos = ps.map(p => ({ fecha: p.fecha, kg: Number(p.kg) })).sort((a, b) => a.fecha < b.fecha ? -1 : 1);
   habitos = hab.filter(h => h.activo !== false);
   marcas = Object.fromEntries(hd.map(f => [f.fecha, f.marcadas || {}]));
   entrenos = ents;
+  salud = sal.filter(s => s.horas_sueno != null).sort((a, b) => a.fecha < b.fecha ? -1 : 1);
   pintar();
 }
 
@@ -46,6 +48,7 @@ function pintar() {
   raiz.innerHTML = `<div class="pagina">
     ${cabeceraGrande('Progreso', ult ? `último peso: ${esc(kg(ult.kg))} el ${esc(fechaCorta(ult.fecha))}` : 'aún no hay pesos apuntados')}
     <div class="rejilla-2">${tarjetaPeso()}${tarjetaRachas()}</div>
+    ${tarjetaSueno()}
     ${tarjetaEjercicios()}
     <section class="tarjeta ap"><div class="acciones"><button type="button" class="boton peq" id="salir">Cerrar sesión</button></div></section>
   </div>`;
@@ -75,6 +78,21 @@ function tarjetaPeso() {
       <details><summary>Ver los datos</summary><table class="tabla"><thead><tr><th>Día</th><th>Peso</th></tr></thead>
         <tbody>${[...vistos].reverse().slice(0, 21).map(p => `<tr><td>${fechaCorta(p.fecha)}</td><td>${kg(p.kg)}</td></tr>`).join('')}</tbody></table></details>`
       : '<p class="vacio">Aún no hay pesos. Apunta el primero y aquí saldrá la gráfica con la media de cada semana.</p>'}
+  </section>`;
+}
+
+// ----- Sueño de las últimas 30 noches (lo manda el atajo del iPhone cada mañana) -----
+const horasTexto = h => { const m = Math.round(Number(h) * 60); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
+function tarjetaSueno() {
+  if (!salud.length) return `<section class="tarjeta ap"><div class="tarjeta-cab"><h2>Sueño</h2></div>
+    <p class="vacio">Cuando el atajo del iPhone mande tu sueño cada mañana, aquí saldrán tus últimas 30 noches.</p></section>`;
+  const ult7 = salud.slice(-7), media = ult7.reduce((s, x) => s + Number(x.horas_sueno), 0) / ult7.length;
+  const completos = salud.filter(s => Number(s.horas_sueno) >= 7).length;
+  return `<section class="tarjeta ap">
+    <div class="tarjeta-cab"><h2>Sueño</h2><span class="etiqueta">${completos} de ${salud.length} noches con 7 h o más</span></div>
+    <p class="cifra-semana">${horasTexto(media)}</p>
+    <p class="etiqueta">media de las últimas ${ult7.length} noches</p>
+    ${hueco('prog', { linea: salud.map(s => ({ x: s.fecha, y: Number(s.horas_sueno), texto: `noche antes del ${fechaCorta(s.fecha)}` })), formato: v => num(v, 1) + ' h', alto: 180, etiqueta: 'Horas de sueño de las últimas 30 noches' })}
   </section>`;
 }
 

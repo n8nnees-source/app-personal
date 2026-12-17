@@ -166,3 +166,19 @@ create table public.entrenos (
 );
 create index entrenos_fecha on public.entrenos (user_id, fecha);
 -- (RLS igual que el resto: ver el bloque do $$ … $$ de arriba, con 'rutinas' y 'entrenos')
+
+-- Salud (Zepp → Apple Health → atajo del iPhone). Una fila por día de la app.
+create table public.salud (
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  fecha date not null,
+  horas_sueno numeric(4,2), profundo numeric(4,2), ligero numeric(4,2), rem numeric(4,2),
+  pasos int, pulso_reposo int,
+  actualizado timestamptz not null default now(),
+  primary key (user_id, fecha)
+);
+-- (RLS igual que el resto)
+-- Claves del atajo: solo su huella sha256, en un esquema que la API no enseña
+create table privado.salud_tokens (hash text primary key, user_id uuid not null references auth.users on delete cascade, creado timestamptz not null default now());
+-- public.guardar_salud(p_token text, p_datos jsonb): security definer; comprueba la clave, guarda en salud
+-- (sueño hoy, pasos_ayer en el día anterior) y marca las casillas de sueño (>= 7 h) y pasos (>= 10.000).
+-- Código completo en la migración «salud_y_atajo» de Supabase.

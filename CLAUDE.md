@@ -103,6 +103,9 @@ Tabla `rutinas` (clave `user_id` + `id`): `nombre` (si sale en el título de un 
 `ejercicios` `[{"nombre":"…","series":4,"reps":"6-8","descanso":"2 min","notas":null}]`.
 Tabla `entrenos` (clave `user_id` + `id`, para Hevy): `fecha`, `rutina`, `ejercicios` `[{"nombre":"…","series":[{"kg":60,"reps":8}]}]`.
 Tabla `pesos` (clave `user_id` + `fecha`): `kg` (30–250).
+Tabla `salud` (clave `user_id` + `fecha`): `horas_sueno`, `profundo`, `ligero`, `rem` (horas), `pasos`, `pulso_reposo`. La escribe el atajo del iPhone
+con la función `guardar_salud(p_token, p_datos)` (clave en `privado.salud_tokens`, solo su huella). Hoy enseña «Día ligero» (< 6 h),
+«normal» (6–7 h) o «completo» (≥ 7 h). Ids y metas de las casillas que marca: `ajustes.datos.salud` (por defecto `sueno`, `pasos`, 7 h, 10.000).
 
 Añadir un bloque al final: `update dias set bloques = bloques || '[{…}]'::jsonb, actualizado = now() where user_id = '<uid>' and fecha = '…';`
 No borres bloques marcados como hechos (`hechos`) sin avisar al usuario.
