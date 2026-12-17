@@ -435,7 +435,7 @@ function tuDia(a) {
     const det = b.detalles.length || b.motivo
       ? `<details data-det="${esc(b.id)}"${abiertos.has(b.id) ? ' open' : ''}><summary>Detalles</summary>
           ${b.detalles.length ? `<ul>${b.detalles.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}${b.motivo ? `<p class="motivo">${esc(b.motivo)}</p>` : ''}</details>` : '';
-    return `<li class="bl${hecho ? ' hecho' : ''}${sal ? ' saltado' : ''}${actual ? ' actual' : ''}${b.id === verId ? ' viendo' : ''}">
+    return `<li class="bl${hecho ? ' hecho' : ''}${hecho && b.id === recienMarcada ? ' recien' : ''}${sal ? ' saltado' : ''}${actual ? ' actual' : ''}${b.id === verId ? ' viendo' : ''}">
       <div class="bl-fila">
         <button type="button" class="bl-check" data-acc="hecho" data-id="${esc(b.id)}" aria-pressed="${hecho}" aria-label="${hecho ? 'Desmarcar' : 'Marcar como hecho'}: ${esc(b.titulo)}"><span class="bl-c">${CHECK}</span></button>
         <button type="button" class="bl-tick" data-acc="ver" data-id="${esc(b.id)}" aria-label="Ver en el centro: ${esc(b.titulo)}">
@@ -741,6 +741,7 @@ function alternarHecho(id, valor = true) {
   if (antes !== valor) {   // tachar, o pasar de saltado a hecho (o al revés)
     ponerHecho(id, valor);
     if (esBloque && desp === 0 && valor === true) localStorage.setItem(CLAVE_ULTIMO, JSON.stringify({ fecha, id }));
+    if (esBloque && valor === true) recienMarcada = id;   // su fila se anima al tacharla
     if (esBloque && (valor === true || antes === true)) unirTres(id, valor === true);
     if (enCentro) salirYPintar(); else pintar();
     return;
@@ -791,7 +792,7 @@ function salirYPintar() {
   if (!fc || sinMovimiento()) { pintar(); return; }
   saliendo = true;
   fc.classList.add('tachando');
-  setTimeout(() => { saliendo = false; pintar(); entradaCentro(raiz); }, 720);
+  setTimeout(() => { saliendo = false; pintar(); entradaCentro(raiz); }, 420);
 }
 
 // «Empezar lo siguiente ya»: lo siguiente empieza ahora (su hora de fin no cambia)

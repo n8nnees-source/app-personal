@@ -57,11 +57,13 @@ Antes de cada `git push`, busca textos personales en la carpeta.
   Al abrir una página, solo la app (`/app-personal/`, `index.html`) recibe `index.html`; las demás (`prototipo.html`) se piden tal cual.
 - Estilos: `[hidden]` lleva `display: none !important`; no lo quites (si no, `display: grid/flex` anula `hidden`).
 - Diseño «V3 · estudio» (el de `prototipo.html`): fondo casi negro, blancos y grises; cereza SOLO en detalles (puntos, ✓, flechas, numeración, lo que sube).
-  Colores solo con las variables de `:root` (nada de colores sueltos). Titulares y cifras en Archivo gruesa y ancha (`var(--serif)`, font-stretch 125 %, MAYÚSCULAS);
-  texto en Inter Tight (`var(--sans)`). Esquinas de 4 px (`var(--r)`), separadores de 1 px, grano suave (`.grano`), títulos de tarjeta numerados /01, /02 (contador CSS).
+  Colores solo con las variables de `:root` (nada de colores sueltos). Títulos y números en Bricolage Grotesque (`var(--serif)`; MAYÚSCULAS solo en los titulares grandes
+  y los ejercicios del entreno; los títulos de sección, en minúscula normal), texto en Inter (`var(--sans)`); contadores con `tabular-nums`. Esquinas de 4 px (`var(--r)`), separadores de 1 px, grano suave (`.grano`), títulos de tarjeta numerados /01, /02 (contador CSS).
   Botón principal (`.boton.principal-b`, `.btn.main`): rectángulo gris oscuro con un cuadradito cereza con la flecha. Cabecera: «+ ciudad · hora en directo (GMT+1)»
-  (ciudad en `ajustes.datos.ciudad`). Las pruebas que leen `innerText` ven los titulares en mayúsculas: usa `textContent`. Móvil: una columna y pestañas abajo; desde 900 px pestañas en la cabecera; desde 1100 px «Tu día» a la izquierda.
-  Movimiento (`js/movimiento.js`): solo transform, opacity y filter; entrada una sola vez; respeta `prefers-reduced-motion`. Iconos SVG. Números con `num()`.
+  (ciudad en `ajustes.datos.ciudad`). Las pruebas que leen `innerText` ven los titulares grandes en mayúsculas: usa `textContent`. Móvil: una columna y pestañas abajo; desde 900 px pestañas en la cabecera; desde 1100 px «Tu día» a la izquierda.
+  Movimiento (`js/movimiento.js`, skill Design Motion Principles): solo transform, opacity y filter; 150–300 ms por pieza, curvas propias.
+  La entrada se repite al volver a una pestaña (es la transición entre pestañas), nunca al repintar. Tachar un bloque o casilla y marcar una serie
+  llevan la clase `recien` una sola pintada. Respeta `prefers-reduced-motion` (este Windows lo tiene activado: en las pruebas, emúlalo con CDP). Iconos SVG. Números con `num()`.
 
 ## Probar sin navegador
 VS Code lleva un motor de Node.js: `ELECTRON_RUN_AS_NODE=1 "<carpeta de VS Code>/Code.exe" --check archivo.js`.
@@ -129,7 +131,9 @@ los tramos se guardan en `salud.sueno_bruto` y `privado.recalcular_sueno(uid, fe
 «normal» (6–7 h) o «completo» (≥ 7 h). Ids y metas de las casillas que marca: `ajustes.datos.salud` (por defecto `sueno`, `pasos`, 7 h, 10.000).
 
 «Cambio de planes» (Hoy): la Edge Function `supabase/functions/cambio-de-planes` (verify_jwt, lee y escribe con la sesión del usuario)
-llama a Claude (`claude-sonnet-5-5`, herramienta `guardar_dia`) y guarda solo `dias.bloques`. Lo tachado se repone tal cual con su id.
+llama a Claude (`claude-haiku-5-5`, máximo 1500 tokens, herramienta `guardar_dia` forzada) y guarda solo `dias.bloques`.
+Fijos (los decide el servidor y se reponen tal cual con su id): lo tachado siempre; rezos, comidas y gimnasio salvo que el cambio los nombre.
+Claude solo devuelve los bloques que se pueden mover (sin «detalles»: se conservan los de antes).
 La clave es el secreto `ANTHROPIC_API_KEY` de Supabase (nunca en la página); si falta, la caja lo dice. Secreto opcional `DUENO_ID` (uid permitido).
 Se publica con el conector (deploy_edge_function), no hay CLI de Supabase en este equipo.
 

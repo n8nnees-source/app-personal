@@ -7,6 +7,7 @@ import * as objetivos from './objetivos.js';
 import * as plan from './plan.js';
 import * as progreso from './progreso.js';
 import * as gimnasio from './gimnasio.js';
+import { entrada } from './movimiento.js';
 
 // Cada pestaña y su módulo
 const PESTANAS = {
@@ -77,7 +78,7 @@ async function irA(nombre) {
   window.scrollTo(0, 0);
   document.body.classList.toggle('modo-gym', nombre === 'gimnasio');   // el gimnasio va a pantalla completa (sin pestañas abajo)
   const sec = document.getElementById('p-' + nombre), { mod } = PESTANAS[nombre];
-  if (montadas.has(nombre)) { await mod.refrescar(); return; }
+  if (montadas.has(nombre)) { await mod.refrescar(); if (!sec.hidden) entrada(sec); return; }
   montadas.add(nombre);
   await mod.montar(sec);
 }

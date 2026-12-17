@@ -1,5 +1,6 @@
 /* Diseño «V3 · estudio»: negro casi puro, blancos y grises; cereza SOLO en detalles (puntos, ✓, flechas, lo que sube).
-   Letras: Archivo muy gruesa y ancha (font-stretch 125 %) en MAYÚSCULAS para titulares y cifras + Inter Tight para el texto.
+   Letras: Bricolage Grotesque para títulos y números (MAYÚSCULAS solo en los titulares grandes y los ejercicios) + Inter para el texto.
+   Los contadores llevan cifras de ancho fijo (tabular-nums) para que no bailen.
    Separadores de 1 px, esquinas de 4 px, grano suave, numeración /01. Variables de color solo en :root.
    Móvil primero: una columna y pestañas abajo. Desde 900 px: pestañas en la cabecera. Desde 1100 px: «Tu día» a la izquierda.
    Movimiento: solo transform, opacity y filter. Con «reducir movimiento», nada se anima. */
@@ -8,8 +9,8 @@
   --ink: #E6E6E6; --hi: #FFFFFF; --ink2: #A8A8A8; --mute: #808080; --faint: #5E5E5E;
   --acc: #E5484D; --tint: #22100F; --track: #4A2224; --accink: #FF7A7F; --onacc: #FFFFFF;
   --glow: transparent; --velo: rgba(0, 0, 0, .7); --r: 4px;
-  --serif: "Archivo", "Arial Black", Impact, sans-serif;   /* (el nombre viene del diseño anterior: ahora es la letra de palo de los titulares) */
-  --sans: "Inter Tight", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --serif: "Bricolage Grotesque", "Arial", sans-serif;   /* (el nombre viene del diseño anterior: es la letra de títulos y números) */
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --curva-entrada: cubic-bezier(.22, 1, .36, 1);
   --curva: cubic-bezier(.2, .8, .2, 1);
   --nav: 64px;
@@ -24,7 +25,7 @@ body {
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overflow-x: clip;
 }
 h1, h2 { margin: 0; font-weight: 400; color: var(--hi); }
-h2 { font: 800 16px/1.1 var(--serif); font-stretch: 125%; text-transform: uppercase; }
+h2 { font: 700 20px/1.15 var(--serif); letter-spacing: -.01em; }
 p { margin: 0; }
 a { color: var(--accink); text-decoration: none; }
 button { font-family: inherit; color: inherit; }
@@ -39,7 +40,7 @@ code { background: var(--surf2); padding: 1px 5px; border-radius: 4px; }
 /* ---------- Armazón ---------- */
 .pantalla.centro { min-height: 100dvh; display: grid; place-items: center; padding: 16px; }
 .pantalla.centro .card { width: min(100%, 400px); }
-.pantalla.centro h1 { font: 800 24px/1 var(--serif); font-stretch: 125%; text-transform: uppercase; }
+.pantalla.centro h1 { font: 800 24px/1 var(--serif); }
 main { padding: 8px 16px calc(var(--nav) + 28px + env(safe-area-inset-bottom)); max-width: 1440px; margin: 0 auto; }
 main > section { display: flex; flex-direction: column; gap: 16px; }
 
@@ -48,7 +49,7 @@ main > section { display: flex; flex-direction: column; gap: 16px; }
   display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
   padding: calc(14px + env(safe-area-inset-top)) 16px 8px; max-width: 1440px; margin: 0 auto;
 }
-.marca { font: 800 16px/1 var(--serif); font-stretch: 125%; text-transform: uppercase; color: var(--hi); }
+.marca { font: 800 16px/1 var(--serif); color: var(--hi); }
 .fecha-cab { font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap; }
 nav.pestanas {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex;
@@ -60,7 +61,7 @@ nav.pestanas button {
 }
 nav.pestanas button::after {
   content: ""; position: absolute; left: 30%; right: 30%; bottom: 12px; height: 2px; border-radius: 1px;
-  background: var(--acc); transform: scaleX(0); transition: transform 250ms var(--curva);
+  background: var(--acc); transform: scaleX(0); transition: transform 200ms var(--curva);
 }
 nav.pestanas button[aria-current="page"] { color: var(--hi); }
 nav.pestanas button[aria-current="page"]::after { transform: scaleX(1); }
@@ -114,7 +115,7 @@ details ul { margin: 2px 0 6px; padding-left: 18px; font-size: 14px; color: var(
 .motivo { font-size: 13px; color: var(--accink); margin-bottom: 6px; }
 /* Barras de progreso: siempre con transform scaleX, nunca width */
 .barra { height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
-.barra i { display: block; height: 100%; background: var(--acc); transform: scaleX(var(--p, 0)); transform-origin: left; transition: transform 600ms var(--curva); }
+.barra i { display: block; height: 100%; background: var(--acc); transform: scaleX(var(--p, 0)); transform-origin: left; transition: transform 300ms var(--curva); }
 .seg { display: flex; gap: 6px; flex-wrap: wrap; }
 .seg button {
   font: 400 14px var(--sans); min-height: 36px; padding: 0 14px; border-radius: var(--r); cursor: pointer;
@@ -146,7 +147,7 @@ details ul { margin: 2px 0 6px; padding-left: 18px; font-size: 14px; color: var(
 .estado-ahora { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums; }
 .estado-ahora .punto { width: 7px; height: 7px; border-radius: 50%; background: var(--acc); flex: none; }
 .titulo-ahora {
-  width: 100%; margin-top: 10px; font: 800 46px/.92 var(--serif); font-stretch: 125%; text-transform: uppercase; letter-spacing: -.01em; color: var(--hi);
+  width: 100%; margin-top: 10px; font: 800 56px/.92 var(--serif); letter-spacing: -.01em; color: var(--hi);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: .06em .12em .1em 0;
 }
 .letra { display: inline-block; }
@@ -163,7 +164,7 @@ details ul { margin: 2px 0 6px; padding-left: 18px; font-size: 14px; color: var(
 .flecha-mini:disabled { opacity: .3; cursor: default; }
 /* ‹ jueves 17 de diciembre › encima de Hoy */
 .dia-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.dia-nav-t { display: flex; align-items: baseline; gap: 10px; font: 800 18px/1.1 var(--serif); font-stretch: 125%; text-transform: uppercase; color: var(--hi); padding: 0 4px; }
+.dia-nav-t { display: flex; align-items: baseline; gap: 10px; font: 800 18px/1.1 var(--serif); color: var(--hi); padding: 0 4px; }
 .dia-nav .boton { margin-left: auto; }
 /* Cambio de planes */
 .cambio-form { display: flex; flex-direction: column; gap: 10px; }
@@ -180,11 +181,11 @@ details ul { margin: 2px 0 6px; padding-left: 18px; font-size: 14px; color: var(
 .botones { display: flex; flex-direction: column; gap: 10px; width: 100%; margin-top: 24px; }
 .botones .boton { width: 100%; }
 .cifra { background: var(--surf); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; }
-.cifra-num { font: 800 29px/1 var(--serif); font-stretch: 125%; text-transform: uppercase; color: var(--hi); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cifra-num { font: 800 40px/1 var(--serif); color: var(--hi); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cifra .etiqueta { margin-top: 6px; }
 @media (min-width: 600px) {
   .centro { grid-template-columns: repeat(4, 1fr); grid-template-areas: "centro centro centro centro" "c1 c2 c3 c4"; }
-  .titulo-ahora { font-size: 66px; }
+  .titulo-ahora { font-size: 112px; }
   .botones { flex-direction: row; width: auto; }
   .botones .boton { width: auto; }
 }
@@ -195,7 +196,7 @@ details ul { margin: 2px 0 6px; padding-left: 18px; font-size: 14px; color: var(
   }
   .centro::before { top: 42%; width: 70%; }
   .foco-centro { align-items: center; text-align: center; }
-  .titulo-ahora { font-size: 84px; text-align: center; padding-left: .12em; }
+  .titulo-ahora { font-size: 112px; text-align: center; padding-left: .12em; }
   .linea { margin: 22px auto 24px; transform-origin: center; }
   .botones { justify-content: center; }
   .cifra { background: none; border: 0; padding: 0; }
@@ -268,7 +269,7 @@ ol.resumen li { display: flex; align-items: baseline; gap: 12px; }
   min-height: 52px; padding: 8px 12px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surf2);
   text-align: left; cursor: pointer; font: 400 15px var(--sans); color: var(--ink);
 }
-.tres-n { font: 800 18px/1 var(--serif); font-stretch: 125%; text-transform: uppercase; color: var(--mute); }
+.tres-n { font: 800 18px/1 var(--serif); color: var(--mute); }
 .tres-e { font-size: 13px; padding: 3px 10px; border-radius: var(--r); border: 1px solid var(--line2); color: var(--mute); white-space: nowrap; }
 .tres.en_curso { border-color: var(--track); }
 .tres.en_curso .tres-n { color: var(--accink); }
@@ -278,7 +279,7 @@ ol.resumen li { display: flex; align-items: baseline; gap: 12px; }
 .tres.vacia { border-style: dashed; background: transparent; color: var(--faint); grid-template-columns: 24px 1fr; }
 
 /* ---------- Progreso de la semana ---------- */
-.cifra-semana { font: 800 35px/1 var(--serif); font-stretch: 125%; text-transform: uppercase; color: var(--hi); font-variant-numeric: tabular-nums; }
+.cifra-semana { font: 800 48px/1 var(--serif); color: var(--hi); font-variant-numeric: tabular-nums; }
 .grafica { width: 100%; height: auto; display: block; overflow: visible; margin-top: 6px; }
 .grafica .base { stroke: var(--line); stroke-width: 1; }
 .graf-linea { fill: none; stroke: var(--acc); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; }
@@ -342,7 +343,7 @@ ol.resumen li { display: flex; align-items: baseline; gap: 12px; }
   color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
 }
 .flecha:hover { color: var(--hi); border-color: var(--mute); }
-.anio { font: 800 16px/1 var(--serif); font-stretch: 125%; text-transform: uppercase; color: var(--mute); min-width: 2.6em; text-align: center; font-variant-numeric: tabular-nums; }
+.anio { font: 800 16px/1 var(--serif); color: var(--mute); min-width: 2.6em; text-align: center; font-variant-numeric: tabular-nums; }
 .cal-rejilla, .cal-izq { display: flex; flex-direction: column; gap: 16px; }
 @media (min-width: 900px) {
   .cal-cab-fila { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 24px; }
@@ -409,7 +410,7 @@ ol.resumen li { display: flex; align-items: baseline; gap: 12px; }
 .ev.hecho .ev-hora { color: var(--faint); }
 .prox-c.hecho .prox-t { color: var(--faint); text-decoration: line-through; }
 /* Plan del día elegido */
-.sub-cab { margin: 18px 0 8px; font: 800 17px/1.2 var(--serif); font-stretch: 125%; text-transform: uppercase; color: var(--hi); }
+.sub-cab { margin: 18px 0 8px; font: 700 20px/1.2 var(--serif); color: var(--hi); }
 .plan-dia { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .plan-dia li { display: flex; align-items: baseline; gap: 12px; color: var(--mute); }
 .plan-dia li.imp { color: var(--ink); }
@@ -430,7 +431,7 @@ ol.resumen li { display: flex; align-items: baseline; gap: 12px; }
 }
 .prox:hover { background: var(--surf2); }
 .prox-f { display: flex; flex-direction: column; align-items: center; }
-.prox-f b { font: 800 17px/1 var(--serif); font-stretch: 125%; text-transform: uppercase; color: var(--hi); }
+.prox-f b { font: 800 17px/1 var(--serif); color: var(--hi); }
 .prox-f span { font-size: 13px; color: var(--mute); margin-top: 2px; }
 .prox-c { display: flex; flex-direction: column; min-width: 0; }
 .prox-t { overflow-wrap: anywhere; }
@@ -479,7 +480,7 @@ ol.resumen li { display: flex; align-items: baseline; gap: 12px; }
 .sem-dia.es-hoy { background: var(--tint); }
 .sem-dia.pasado .sem-f b { color: var(--mute); }
 .sem-f { display: flex; flex-direction: column; align-items: center; }
-.sem-f b { font: 800 16px/1 var(--serif); font-stretch: 125%; text-transform: uppercase; color: var(--hi); font-variant-numeric: tabular-nums; }
+.sem-f b { font: 800 16px/1 var(--serif); color: var(--hi); font-variant-numeric: tabular-nums; }
 .sem-f span { font-size: 12px; color: var(--mute); }
 .sem-dia.es-hoy .sem-f span { color: var(--accink); }
 .sem-c { display: flex; flex-direction: column; gap: 4px; padding-top: 2px; }
@@ -503,7 +504,7 @@ ol.resumen li { display: flex; align-items: baseline; gap: 12px; }
 
 /* Progreso */
 .cifras-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 6px; }
-.cifras-3 .cifra-num { font-size: 24px; }
+.cifras-3 .cifra-num { font-size: 32px; }
 .graf-hueco { width: 100%; margin-top: 10px; }
 .grafica-viva { display: block; overflow: visible; }
 .grafica-viva .rejilla { stroke: var(--line); stroke-width: 1; }
@@ -537,41 +538,64 @@ dialog {
 }
 dialog::backdrop { background: var(--velo); }
 
-/* ---------- Movimiento ---------- */
-@keyframes aparecer { from { opacity: 0; transform: translateY(8px); filter: blur(4px); } }
+/* ---------- Movimiento (skill Design Motion Principles: peso Jakub, pulido discreto; Emil, contención en lo frecuente) ----------
+   Rápido: 150–300 ms por pieza. Solo transform, opacity y filter. Curva propia que frena al final (nunca «ease» a secas).
+   Entrar = opacidad + 6 px hacia arriba + desenfoque que se aclara. Salir, más discreto que entrar.
+   Con «reducir movimiento» del sistema no se anima nada (regla al final) y las cifras salen directas (js/movimiento.js). */
+:root { --curva-entrada: cubic-bezier(.22, 1, .36, 1); --curva: cubic-bezier(.2, .8, .2, 1); --t-rapido: 160ms; --t-medio: 240ms; --t-lento: 300ms; }
+@keyframes aparecer { from { opacity: 0; transform: translateY(6px); filter: blur(3px); } }
+@keyframes letra-entra { from { opacity: 0; transform: translateY(.22em); filter: blur(4px); } }
 @keyframes dibujar-linea { from { transform: scaleX(0); } }
 @keyframes trazar { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes dibujar-check { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes onda { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(2.2); } }
+@keyframes onda { from { opacity: .8; transform: scale(1); } to { opacity: 0; transform: scale(1.9); } }
+@keyframes marcar { from { transform: scale(.86); } }
+@keyframes asentar { from { opacity: .45; } }
+@keyframes sube-barra { from { transform: translateY(100%); } }
 
-/* Entrada, una sola vez (js/movimiento.js pone y quita la clase «entrando») */
-.entrando .ap { animation: aparecer 500ms var(--curva-entrada) both; animation-delay: calc(var(--i, 0) * 60ms); }
-.entrando .letra { animation: aparecer 500ms var(--curva-entrada) both; animation-delay: calc(var(--inicio-titulo, 0ms) + var(--l, 0) * 35ms); }
-.entrando .linea { animation: dibujar-linea 600ms var(--curva-entrada) both; animation-delay: var(--fin-titulo, 0ms); }
-.entrando .graf-linea { animation: trazar 900ms var(--curva-entrada) both; animation-delay: 700ms; }
+/* Entrada de cada pestaña (al abrirla y cada vez que vuelves a ella): las piezas aparecen escalonadas 30 ms */
+.entrando .ap { animation: aparecer var(--t-medio) var(--curva-entrada) both; animation-delay: calc(min(var(--i, 0), 8) * 30ms); }
+/* El titular grande: letra a letra (14 ms entre letras, 240 ms cada una); luego se dibuja la línea */
+.entrando .letra { animation: letra-entra var(--t-medio) var(--curva-entrada) both; animation-delay: calc(var(--inicio-titulo, 0ms) + var(--l, 0) * 14ms); }
+.entrando .linea { animation: dibujar-linea var(--t-lento) var(--curva-entrada) both; animation-delay: var(--fin-titulo, 0ms); transform-origin: left; }
+.entrando .graf-linea { animation: trazar var(--t-lento) var(--curva-entrada) both; animation-delay: 150ms; }
 
-/* Al tachar el bloque del centro: la línea lo tacha (300 ms) y el titular sube desapareciendo */
-@keyframes salir { to { opacity: 0; transform: translateY(-28px); filter: blur(4px); } }
-.tachando .titulo-texto::after { transform: scaleX(1); transition: transform 300ms var(--curva); }
-.tachando .titulo-ahora { animation: salir 380ms var(--curva-entrada) 300ms both; }
-.tachando > :not(.titulo-ahora) { animation: salir 380ms var(--curva-entrada) 300ms both; }
+/* Al tachar el bloque del centro: la línea lo tacha (200 ms) y el titular sube desapareciendo (220 ms, más corto que entrar) */
+@keyframes salir { to { opacity: 0; transform: translateY(-12px); filter: blur(3px); } }
+.tachando .titulo-texto::after { transform: scaleX(1); transition: transform 200ms var(--curva); }
+.tachando .titulo-ahora { animation: salir 220ms var(--curva) 180ms both; }
+.tachando > :not(.titulo-ahora) { animation: salir 220ms var(--curva) 180ms both; }
 /* Lo nuevo entra solo en el bloque central */
-.foco-centro.entra > :not(.titulo-ahora) { animation: aparecer 500ms var(--curva-entrada) 120ms both; }
-.foco-centro.entra .letra { animation: aparecer 500ms var(--curva-entrada) both; animation-delay: calc(var(--inicio-titulo, 0ms) + var(--l, 0) * 35ms); }
-.foco-centro.entra > .linea { animation: dibujar-linea 600ms var(--curva-entrada) both; animation-delay: var(--fin-titulo, 0ms); }
+.foco-centro.entra > :not(.titulo-ahora) { animation: aparecer var(--t-medio) var(--curva-entrada) 60ms both; }
+.foco-centro.entra .letra { animation: letra-entra var(--t-medio) var(--curva-entrada) both; animation-delay: calc(var(--inicio-titulo, 0ms) + var(--l, 0) * 14ms); }
+.foco-centro.entra > .linea { animation: dibujar-linea var(--t-lento) var(--curva-entrada) both; animation-delay: var(--fin-titulo, 0ms); }
 
-/* Casilla al tacharla: el check se dibuja y un anillo cereza se expande y desaparece */
-.pildora.recien .check { animation: dibujar-check 180ms var(--curva) both; }
-.pildora.recien .onda { animation: onda 400ms var(--curva) both; }
+/* Tachar una casilla o un bloque de «Tu día»: el cuadradito se asienta, el ✓ se dibuja y un anillo cereza se abre y se va */
+.pildora.recien .pil-c, .bl.recien .bl-c { animation: marcar 200ms var(--curva-entrada) both; }
+.pildora.recien .check, .bl.recien .check { animation: dibujar-check 200ms var(--curva) 40ms both; }
+.pildora.recien .onda { animation: onda 300ms var(--curva) both; }
+.bl-c { position: relative; }
+.bl.recien .bl-c::after { content: ""; position: absolute; inset: -1.5px; border: 2px solid var(--acc); border-radius: inherit; pointer-events: none; animation: onda 300ms var(--curva) both; }
+.bl.recien .bl-t { animation: asentar 240ms var(--curva) both; }
 
-/* Al pasar el ratón: las tarjetas suben 2 px y los botones 1 px; al pulsar bajan y se encogen un poco */
-.tarjeta, .boton, .btn, .pildora, .tres, .seg button, .flecha, .prox { transition: transform 180ms var(--curva); }
+/* Entreno: al marcar una serie, el ✓ se asienta con su anillo, la fila se tiñe y los números se asientan */
+.gym-fila { position: relative; }
+.gym-ck { position: relative; }
+.gym-fila.recien .gym-ck { animation: marcar 200ms var(--curva-entrada) both; }
+.gym-fila.recien .gym-ck::after { content: ""; position: absolute; inset: -1px; border: 2px solid var(--acc); border-radius: inherit; pointer-events: none; animation: onda 300ms var(--curva) both; }
+.gym-fila.recien input, .gym-fila.recien .gym-ant { animation: asentar 240ms var(--curva) both; }
+.gym-fila.recien .gym-ant em { animation: aparecer 240ms var(--curva-entrada) 80ms both; }
+/* El descanso sube desde abajo al empezar */
+.gym-desc:not([hidden]) { animation: sube-barra 240ms var(--curva-entrada) both; }
+
+/* Pulsar: los botones se hunden un poco al momento (90 ms) y vuelven en 160 ms */
+.tarjeta, .boton, .btn, .pildora, .tres, .seg button, .flecha, .prox, .gym-ck, .gym-mas, .gym-rut { transition: transform var(--t-rapido) var(--curva); }
 @media (hover: hover) {
   .tarjeta:hover { transform: translateY(-2px); }
   .boton:not(:disabled):hover, .btn:hover, .pildora:hover, .tres:hover, .seg button:hover, .flecha:hover, .prox:hover { transform: translateY(-1px); }
 }
-.boton:not(:disabled):active, .btn:active, .pildora:active, .tres:active, .seg button:active, .bl-tick:active, .bl-check:active, .flecha:active, .prox:active, .dia-c:active {
-  transform: translateY(1px) scale(.985); transition-duration: 90ms;
+.boton:not(:disabled):active, .btn:active, .pildora:active, .tres:active, .seg button:active, .bl-tick:active, .bl-check:active, .flecha:active, .prox:active, .dia-c:active, .gym-ck:active, .gym-rut:active {
+  transform: scale(.97); transition-duration: 90ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -580,8 +604,8 @@ dialog::backdrop { background: var(--velo); }
 
 /* ---------- Agua (Hoy) ---------- */
 .agua-cifra { margin: 6px 0 10px; color: var(--mute); }
-.agua-l { font: 800 31px/1 var(--serif); font-stretch: 125%; text-transform: uppercase; color: var(--hi); font-variant-numeric: tabular-nums; }
-.agua-de { font: 800 15px/1 var(--serif); font-stretch: 125%; text-transform: uppercase; }
+.agua-l { font: 800 40px/1 var(--serif); color: var(--hi); font-variant-numeric: tabular-nums; }
+.agua-de { font: 800 15px/1 var(--serif); }
 .agua-barra { height: 6px; border-radius: 3px; }
 .agua-bot { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
 .agua-bot .boton { flex: 1; height: 52px; font-size: 16px; }
@@ -595,9 +619,9 @@ dialog::backdrop { background: var(--velo); }
 /* ---------- Calendario del gimnasio (vista de año) ---------- */
 .cg-cab { justify-content: center; gap: 18px; }
 .cg-cab .flecha:disabled { opacity: .3; cursor: default; }
-.cg-anio { font: 800 21px/1 var(--serif); font-stretch: 125%; text-transform: uppercase; color: var(--hi); font-variant-numeric: tabular-nums; min-width: 3ch; text-align: center; }
+.cg-anio { font: 800 28px/1 var(--serif); color: var(--hi); font-variant-numeric: tabular-nums; min-width: 3ch; text-align: center; }
 .cg-cifras { text-align: center; color: var(--mute); font-size: 14px; margin: 2px 0 14px; }
-.cg-cifras b { font: 800 16px/1 var(--serif); font-stretch: 125%; text-transform: uppercase; color: var(--hi); }
+.cg-cifras b { font: 800 16px/1 var(--serif); color: var(--hi); }
 .cg-meses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; }
 .cg-nombre { font-size: 12px; color: var(--mute); margin-bottom: 4px; }
 .cg-rejilla { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
@@ -614,7 +638,7 @@ button.cg-d:focus-visible { outline: 2px solid var(--hi); outline-offset: 1px; }
 @media (min-width: 1100px) { .cg-meses { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .cg-ver { max-height: 80dvh; overflow-y: auto; }
 .cg-entreno { padding: 12px 0; border-top: 1px solid var(--line); }
-.cg-entreno h3 { font: 800 16px/1.1 var(--serif); font-stretch: 125%; text-transform: uppercase; color: var(--hi); }
+.cg-entreno h3 { font: 700 20px/1.1 var(--serif); color: var(--hi); }
 .cg-ejs { list-style: none; padding: 0; margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
 .cg-ej { display: block; color: var(--ink); font-size: 14px; }
 .cg-series { font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
@@ -622,15 +646,16 @@ button.cg-d:focus-visible { outline: 2px solid var(--hi); outline-offset: 1px; }
 /* =====================================================================
    V3 · estudio: capa común (botones, grano, numeración, cabecera, gimnasio)
    ===================================================================== */
-/* Titulares: Archivo gruesa y ancha, en mayúsculas */
-h1, h2, .marca, .titulo-ahora, .tit { font-family: var(--serif); font-stretch: 125%; font-weight: 800; text-transform: uppercase; letter-spacing: -.01em; }
+/* Títulos: Bricolage Grotesque (gruesa en los grandes; los de sección, algo menos y en minúscula normal) */
+h1, .marca, .titulo-ahora, .tit { font-family: var(--serif); font-weight: 800; letter-spacing: -.02em; }
+h2 { font-family: var(--serif); font-weight: 700; }
 .titulo-ahora { line-height: .95; }
 .punto-final { font-style: normal; }
 /* Grano muy suave por encima de todo (no se puede tocar) */
 .grano { position: fixed; inset: -50%; z-index: 60; pointer-events: none; opacity: .06;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 /* Cabecera tipo estudio: marca a la izquierda, «+ ciudad · hora en directo (GMT+1)» a la derecha */
-.marca { font-size: 17px; }
+.marca { font-size: 20px; }
 .fecha-cab { font-size: 11.5px; letter-spacing: .01em; }
 .cabecera { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
 nav.pestanas button { font-size: 11.5px; font-weight: 500; }
@@ -639,10 +664,10 @@ nav.pestanas button::after { height: 2px; border-radius: 0; left: 42%; right: 42
 .tarjeta, .card, .cifra { border-radius: var(--r); }
 .tarjeta, .card { padding: 16px; gap: 12px; }
 main > section { counter-reset: sec; }
-.tarjeta-cab h2 { font-size: 15px; line-height: 1.1; }
+.tarjeta-cab h2 { font-size: 20px; line-height: 1.15; font-weight: 700; }
 .tarjeta-cab h2::before {
   counter-increment: sec; content: "/" counter(sec, decimal-leading-zero); margin-right: 10px; vertical-align: 2px;
-  font: 500 11px var(--sans); font-stretch: 100%; color: var(--acc); letter-spacing: 0;
+  font: 500 11px var(--sans); color: var(--acc); letter-spacing: 0;
 }
 .etiqueta { font-size: 12px; }
 .linea { height: 1px; width: 100%; border-radius: 0; background: var(--line2); margin: 14px 0 16px; }
@@ -694,7 +719,7 @@ body.con-descanso main { padding-bottom: calc(84px + env(safe-area-inset-bottom)
   padding: 14px 0; border: 0; border-bottom: 1px solid var(--line); background: none; cursor: pointer; color: var(--ink);
 }
 .gym-rut-n { font-size: 12px; color: var(--acc); align-self: start; padding-top: 4px; }
-.gym-rut-t { display: block; font: 800 clamp(20px, 6.4vw, 30px)/1 var(--serif); font-stretch: 125%; text-transform: uppercase; color: var(--hi); overflow-wrap: anywhere; margin-bottom: 4px; }
+.gym-rut-t { display: block; font: 800 clamp(24px, 7.6vw, 36px)/1 var(--serif); color: var(--hi); overflow-wrap: anywhere; margin-bottom: 4px; }
 .gym-rut .fl { width: 30px; height: 30px; border-radius: 3px; background: var(--surf2); color: var(--acc); display: grid; place-items: center; }
 .gym-rut.toca .fl, .gym-rut.en-curso .fl { background: var(--acc); color: var(--onacc); }
 .gym-rut.en-curso { border: 1px solid var(--track); border-radius: var(--r); padding: 12px 10px; margin-bottom: 12px; background: var(--tint); }
@@ -704,17 +729,17 @@ body.con-descanso main { padding-bottom: calc(84px + env(safe-area-inset-bottom)
 }
 .gym-barra .enlace { min-height: 32px; font-size: 13px; }
 .gym-cifra { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
-.gym-cifra b { font: 800 14px/1.1 var(--serif); font-stretch: 112%; color: var(--hi); font-variant-numeric: tabular-nums; }
+.gym-cifra b { font: 800 14px/1.1 var(--serif); color: var(--hi); font-variant-numeric: tabular-nums; }
 .gym-cifra small { font-size: 10.5px; color: var(--faint); }
 .gym-barra .boton.principal-b { height: 34px; font-size: 12px; padding-left: 10px; gap: 8px; }
 .gym-barra .boton.principal-b::after { width: 26px; height: 26px; font-size: 13px; }
 .gym-cab { padding: 14px 0 4px; }
-.gym-titulo { font-size: clamp(26px, 9vw, 44px); line-height: .92; overflow-wrap: anywhere; }
+.gym-titulo { font-size: clamp(32px, 11vw, 56px); line-height: .92; overflow-wrap: anywhere; }
 .gym-cab .etiqueta { margin-top: 6px; }
 .gym-ej { padding: 14px 0 4px; border-bottom: 1px solid var(--line); }
 .gym-ej-cab { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 6px; align-items: start; }
 .gym-ej-n { font-size: 12px; color: var(--acc); padding-top: 2px; font-variant-numeric: tabular-nums; }
-.gym-ej-t { font-size: 15px; line-height: 1.05; overflow-wrap: anywhere; }
+.gym-ej-t { font-size: 17px; line-height: 1.05; overflow-wrap: anywhere; }
 .gym-ej.completo .gym-ej-t { color: var(--mute); }
 .gym-x { width: 32px; height: 26px; margin-top: -5px; border: 0; background: none; color: var(--faint); font-size: 18px; cursor: pointer; }
 .gym-ej-meta { margin: 4px 0 6px 40px; font-size: 11.5px; }
@@ -728,7 +753,7 @@ body.con-descanso main { padding-bottom: calc(84px + env(safe-area-inset-bottom)
 .gym-ant em { font-style: normal; color: var(--acc); margin-left: 4px; font-weight: 600; }
 .gym-fila input {
   width: 100%; height: 30px; border: 0; border-radius: 3px; background: var(--surf2); text-align: center; padding: 0;
-  font: 700 16px var(--serif); font-stretch: 112%; color: var(--hi); font-variant-numeric: tabular-nums;   /* 16 px: el iPhone no hace zoom */
+  font: 700 16px var(--serif); color: var(--hi); font-variant-numeric: tabular-nums;   /* 16 px: el iPhone no hace zoom */
 }
 .gym-fila input::placeholder { color: var(--faint); font-weight: 600; }
 .gym-fila input:focus { outline: 1px solid var(--line2); }
@@ -750,7 +775,7 @@ body.con-descanso main { padding-bottom: calc(84px + env(safe-area-inset-bottom)
   background: var(--surf); border-top: 1px solid var(--line2);
 }
 .gym-desc-prog { position: absolute; left: 0; right: 0; top: -1px; height: 2px; background: var(--acc); transform: scaleX(var(--p, 0)); transform-origin: left; transition: transform 250ms linear; }
-.gym-desc b { font: 800 22px/1 var(--serif); font-stretch: 112%; color: var(--acc); margin-right: auto; font-variant-numeric: tabular-nums; }
+.gym-desc b { font: 800 22px/1 var(--serif); color: var(--acc); margin-right: auto; font-variant-numeric: tabular-nums; }
 .gym-desc.acabado b { color: var(--hi); }
 .gym-desc button { height: 32px; padding: 0 10px; border: 0; border-radius: var(--r); background: var(--surf2); color: var(--ink); font: 500 12px var(--sans); cursor: pointer; }
 /* Buscador de ejercicios */
@@ -762,7 +787,7 @@ body.con-descanso main { padding-bottom: calc(84px + env(safe-area-inset-bottom)
 .gym-res-cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .gym-res-cifras > div { padding: 12px 8px 12px 0; display: flex; flex-direction: column; gap: 4px; }
 .gym-res-cifras > div + div { border-left: 1px solid var(--line); padding-left: 10px; }
-.gym-res-cifras b { font: 800 24px/1 var(--serif); font-stretch: 112%; color: var(--hi); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gym-res-cifras b { font: 800 24px/1 var(--serif); color: var(--hi); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gym-resumen { list-style: none; margin: 0; padding: 0; }
 .gym-resumen li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 6px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }
 .gym-r-ej { color: var(--ink); display: flex; flex-direction: column; }
@@ -772,6 +797,12 @@ body.con-descanso main { padding-bottom: calc(84px + env(safe-area-inset-bottom)
 @media (prefers-reduced-motion: reduce) { .gym-desc-prog { transition: none; } }
 /* ‹ JUEVES 17 DE DICIEMBRE › en una sola línea */
 .dia-nav { flex-wrap: nowrap; }
-.dia-nav-t { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.dia-nav-t { font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 .dia-nav .flecha { width: 34px; height: 34px; }
 .cg-cab h2::before { content: none; }
+
+/* Bricolage Grotesque: MAYÚSCULAS solo en los titulares grandes y en los ejercicios del entreno; los títulos de sección, en minúscula normal */
+.titulo-ahora, .marca, .pantalla.centro h1, .gym-titulo, .gym-ej-t, .gym-rut-t { text-transform: uppercase; letter-spacing: -.02em; }
+.tarjeta-cab h2::before { vertical-align: 3px; }
+/* Contadores con cifras de ancho fijo: al contar o cambiar no bailan */
+[data-contar], .cifra-num, .cifra-semana, .agua-l, .cg-anio, .cg-cifras b, .gym-cifra b, .gym-desc b, .gym-res-cifras b, .gym-fila input, .bl-h, .ev-hora, .fecha-cab { font-variant-numeric: tabular-nums; }

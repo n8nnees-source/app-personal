@@ -23,6 +23,7 @@ let ses = null;
 let vista = 'elegir';    // 'elegir' | 'entreno' | 'resumen'
 let descanso = null;     // { fin, total, avisado }
 let resumen = null, sugerida = null, bloqueo = null, audio = null;
+let recien = null;        // «i-j» de la serie que se acaba de marcar (para su animación)
 
 const leerLocal = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const escribirLocal = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin espacio */ } };
@@ -159,6 +160,7 @@ function pintar() {
   if (vista === 'resumen' && resumen) raiz.innerHTML = pantallaResumen();
   else if (vista === 'entreno' && ses) raiz.innerHTML = pantallaEntreno();
   else raiz.innerHTML = pantallaElegir();
+  recien = null;
   pintarDescanso();
 }
 // Repintar sin perder dónde estabas
@@ -219,7 +221,7 @@ function tarjetaEjercicio(e, i) {
       const dk = kgN(f.kg) - Number(a.kg || 0), dr = Number(f.reps || 0) - Number(a.reps || 0);
       sube = dk > 0 ? `+${num(dk, 2)}` : dk === 0 && dr > 0 ? `+${dr} rep` : '';
     }
-    return `<div class="gym-fila${f.id ? ' ok' : ''}">
+    return `<div class="gym-fila${f.id ? ' ok' : ''}${f.id && recien === `${i}-${j}` ? ' recien' : ''}">
       <button type="button" class="gym-sn ${f.tipo}" data-acc="fila" data-i="${i}" data-j="${j}" aria-label="Serie ${et}: cambiar tipo o quitar">${et}</button>
       <span class="gym-ant">${a ? serieTxt(a) : '—'}${sube ? `<em>${sube}</em>` : ''}</span>
       <input inputmode="decimal" enterkeyhint="next" autocomplete="off" data-i="${i}" data-j="${j}" data-c="kg" value="${esc(f.kg)}" placeholder="${esc(s.kg)}" aria-label="Kilos, serie ${et}">
@@ -374,6 +376,7 @@ function marcar(i, j) {
   descanso = { fin: Date.now() + seg * 1000, total: seg, avisado: false };
   escribirLocal(CLAVE_DESCANSO, descanso);
   navigator.vibrate?.(20);
+  recien = `${i}-${j}`;
   guardarSes(); repintar();
 }
 
