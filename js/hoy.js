@@ -1,7 +1,7 @@
 // Pestaña «Hoy» (diseño «V2 · fusión mejorada»): tu día a la izquierda, lo de ahora en grande en el centro
 // con 4 cifras, las 3 de hoy, progreso de la semana, casillas, comidas y llamadas.
 // Ningún texto personal aquí: todo sale de la base de datos.
-import { leer, guardar, borrar, crear, marcarHecho } from './datos.js';
+import { leer, guardar, borrar, crear, marcarHecho, llamarFuncion } from './datos.js';
 import { hoyISO, sumarDias, diaSemana, lunesDe, minutos, minutosAhora, deISO, MESES, MESES_CORTOS, DIAS, DIAS_PLURAL } from './fechas.js';
 import { esc, nuevoId, num, abrirFormulario } from './ui.js';
 import { entrada, entradaCentro, ajustarTitulo, sinMovimiento } from './movimiento.js';
@@ -31,7 +31,9 @@ let base = null;                // el día de hoy (cambia a las 5:00)
 let desp = 0;                   // qué día se ve: 0 = hoy, 1 = mañana, -1 = ayer…
 let existe = false;             // si el día que se ve ya tiene su fila en Supabase
 let fecha, dia, foco = '', habitos = [], marcas = {}, llamadas = [], ajustes = {};
-let salud = null;               // sueño de la noche anterior (tabla salud, lo manda el atajo del iPhone)
+let salud = null;
+// Cambio de planes: lo escrito sobrevive a los repintados; estado = null | 'pensando' | {ok, texto}
+let textoCambio = '', estadoCambio = null;               // sueño de la noche anterior (tabla salud, lo manda el atajo del iPhone)
 let siguiente = null;            // el día después del que se ve: { fecha, plan, eventos } para la tarjeta «Mañana»
 let verCasillasDe = 0;          // 0 = hoy, 1 = ayer
 let editandoCasillas = false;
@@ -44,6 +46,8 @@ const abiertos = new Set();     // <details> abiertos (para no cerrarlos al repi
 export async function montar(el) {
   raiz = el;
   raiz.addEventListener('click', alHacerClic);
+  raiz.addEventListener('input', e => { if (e.target.name === 'cambio') textoCambio = e.target.value; });
+  raiz.addEventListener('submit', e => { if (e.target.dataset.form === 'cambio') { e.preventDefault(); enviarCambio(); } });
   raiz.addEventListener('toggle', e => {   // «toggle» no sube por el documento: se escucha en captura
     const k = e.target.dataset?.det;
     if (k) e.target.open ? abiertos.add(k) : abiertos.delete(k);
@@ -285,10 +289,13 @@ function pintar() {
   idxPintado = indiceAhora();
   const v = vistaCentro();
   vistaPintada = claveVista(v);
+  // Si estás escribiendo el cambio de planes, repintar no te quita el cursor
+  const escribiendo = document.activeElement?.name === 'cambio' ? document.activeElement.selectionStart : null;
   raiz.innerHTML = `${navDia()}<div class="hoy">
     ${tuDia(desp === 0 ? infoAhora() : null)}
     <div class="principal">
       ${centro(v)}
+      ${tarjetaCambio()}
       ${tarjetaManana()}
       <div class="dos">${tarjetaTres()}${tarjetaSemana()}</div>
       ${tarjetaCasillas()}
@@ -297,6 +304,7 @@ function pintar() {
   </div>`;
   recienMarcada = null;
   ajustarTitulo(raiz);
+  if (escribiendo != null) { const t = raiz.querySelector('textarea[name=cambio]'); t?.focus(); t?.setSelectionRange(escribiendo, escribiendo); }
 }
 
 // ----- ‹ jueves 17 de diciembre › para cambiar de día -----
@@ -464,6 +472,41 @@ function tarjetaManana() {
     ${filas.length ? `<ol class="resumen">${filas.map(x => `<li>${x.html}</li>`).join('')}</ol>` : '<p class="vacio">Aún no hay nada.</p>'}
     <div class="acciones"><button type="button" class="boton peq" data-acc="dia" data-d="1">Ver ${desp === 0 ? 'mañana' : 'ese día'} entero</button></div>
   </section>`;
+}
+
+// ----- Cambio de planes: Claude rehace el resto del día (función de Supabase «cambio-de-planes») -----
+function tarjetaCambio() {
+  if (desp < 0) return '';   // los días pasados no se replanifican
+  const pensando = estadoCambio === 'pensando', m = estadoCambio && estadoCambio !== 'pensando' ? estadoCambio : null;
+  return `<section class="tarjeta ap cambio" aria-label="Cambio de planes">
+    <div class="tarjeta-cab"><h2>Cambio de planes</h2>${pensando ? '<span class="etiqueta">Claude está rehaciendo el día…</span>' : ''}</div>
+    <form class="cambio-form" data-form="cambio">
+      <label class="campo">
+        <textarea name="cambio" aria-label="Qué ha cambiado" rows="2" maxlength="2000" placeholder="Ej.: me han puesto un examen a las 17:00, muévelo todo" ${pensando ? 'disabled' : ''}>${esc(textoCambio)}</textarea></label>
+      <div class="acciones"><button type="submit" class="boton peq" ${pensando ? 'disabled' : ''}>${pensando ? 'Rehaciendo…' : 'Rehacer el resto del día'}</button></div>
+    </form>
+    ${m ? `<p class="cambio-msg${m.ok ? '' : ' error'}" role="status">${esc(m.texto)}</p>` : ''}
+    <p class="etiqueta">Lo tachado no se toca. Rezos, comidas y gimnasio se quedan salvo que digas otra cosa.</p>
+  </section>`;
+}
+
+async function enviarCambio() {
+  const cambio = textoCambio.trim();
+  if (!cambio || estadoCambio === 'pensando') return;
+  const f = fecha;
+  asegurarDia();   // la función necesita la fila del día en Supabase
+  estadoCambio = 'pensando'; pintar();
+  const ahora = desp === 0 ? aHora(minutosAhora()) : '05:00';
+  const r = await llamarFuncion('cambio-de-planes', { fecha: f, cambio, ahora: ahora.slice(0, 5) });
+  if (r?.ok) {
+    textoCambio = '';
+    estadoCambio = { ok: true, texto: r.resumen || 'Hecho: he rehecho el resto del día.' };
+    if (f === fecha && Array.isArray(r.bloques)) { dia.bloques = normalizar(r.bloques, 'b'); verId = null; }
+  } else {
+    const textos = { falta_clave: 'Falta la clave de Claude. Añade el secreto ANTHROPIC_API_KEY en Supabase (Edge Functions › Secrets) y vuelve a probar.' };
+    estadoCambio = { ok: false, texto: textos[r?.error] || r?.mensaje || 'No ha salido bien. Prueba otra vez.' };
+  }
+  if (f === fecha) pintar();
 }
 
 // ----- Las 3 de hoy -----

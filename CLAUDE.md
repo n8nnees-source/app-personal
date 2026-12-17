@@ -107,6 +107,11 @@ Tabla `salud` (clave `user_id` + `fecha`): `horas_sueno`, `profundo`, `ligero`, 
 con la función `guardar_salud(p_token, p_datos)` (clave en `privado.salud_tokens`, solo su huella). Hoy enseña «Día ligero» (< 6 h),
 «normal» (6–7 h) o «completo» (≥ 7 h). Ids y metas de las casillas que marca: `ajustes.datos.salud` (por defecto `sueno`, `pasos`, 7 h, 10.000).
 
+«Cambio de planes» (Hoy): la Edge Function `supabase/functions/cambio-de-planes` (verify_jwt, lee y escribe con la sesión del usuario)
+llama a Claude (`claude-sonnet-5-5`, herramienta `guardar_dia`) y guarda solo `dias.bloques`. Lo tachado se repone tal cual con su id.
+La clave es el secreto `ANTHROPIC_API_KEY` de Supabase (nunca en la página); si falta, la caja lo dice. Secreto opcional `DUENO_ID` (uid permitido).
+Se publica con el conector (deploy_edge_function), no hay CLI de Supabase en este equipo.
+
 Añadir un bloque al final: `update dias set bloques = bloques || '[{…}]'::jsonb, actualizado = now() where user_id = '<uid>' and fecha = '…';`
 No borres bloques marcados como hechos (`hechos`) sin avisar al usuario.
 

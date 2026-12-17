@@ -161,6 +161,17 @@ function programarEnvio(ms = 400) {
   temporizador = setTimeout(enviarCola, ms);
 }
 
+// Llama a una función de Supabase (Edge Function) con la sesión actual. Devuelve su JSON, también si es un error.
+// Antes envía lo pendiente, para que la función vea el día tal como está en el móvil.
+export async function llamarFuncion(nombre, cuerpo) {
+  if (!sb) return { error: 'sin_config', mensaje: 'Falta configurar Supabase.' };
+  if (!navigator.onLine) return { error: 'sin_red', mensaje: 'Sin conexión: esto necesita internet.' };
+  for (let i = 0; i < 3 && cola().length; i++) { await enviarCola(); if (cola().length) await new Promise(r => setTimeout(r, 800)); }
+  const { data, error } = await sb.functions.invoke(nombre, { body: cuerpo });
+  if (!error) return data;
+  try { return await error.context.json(); } catch { return { error: 'red', mensaje: 'No se ha podido llamar a la función. Prueba otra vez.' }; }
+}
+
 let enviando = false;
 export async function enviarCola() {
   if (enviando || !uid) return;
