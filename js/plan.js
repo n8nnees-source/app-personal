@@ -5,6 +5,7 @@ import { hoyISO } from './fechas.js';
 import { esc, nuevoId, abrirFormulario, cabeceraGrande, ICONO_EDITAR } from './ui.js';
 import { planes, sinTildes } from './resumen.js';
 import { entrada, ajustarTitulo } from './movimiento.js';
+import { pintarCalGym, recargarCalGym } from './calgym.js';
 
 const CLAVE_VISTA = 'app:plan-vista';   // qué vista se vio la última vez (solo en este dispositivo)
 let raiz = null, secciones = [], rutinas = [], hoyToca = null;
@@ -21,6 +22,7 @@ export async function montar(el) {
 export async function refrescar() {
   if (!raiz) return;
   const hoy = hoyISO();
+  recargarCalGym();
   const [secs, rts, p] = await Promise.all([leer('plan_secciones', { orden: 'orden' }), leer('rutinas', { orden: 'orden' }), planes(hoy, hoy)]);
   secciones = secs;
   rutinas = rts.map(r => ({ ...r, ejercicios: Array.isArray(r.ejercicios) ? r.ejercicios : [] }));
@@ -58,6 +60,7 @@ function pintar() {
     ${cabeceraGrande('Plan', r ? `hoy toca ${esc(r.nombre)}` : `${dieta.length} ${dieta.length === 1 ? 'sección' : 'secciones'} de comidas · ${rutinas.length} ${rutinas.length === 1 ? 'rutina' : 'rutinas'}`, derecha)}
     ${vista === 'comidas' ? vistaComidas(dieta) : vistaEntreno(notasEntreno)}
   </div>`;
+  pintarCalGym(raiz.querySelector('[data-calgym]'));
   ajustarTitulo(raiz);
 }
 
@@ -76,7 +79,8 @@ function vistaComidas(dieta) {
 }
 
 function vistaEntreno(notas) {
-  return `<div class="rejilla-areas">
+  return `<section class="tarjeta ap cal-gym" data-calgym aria-label="Calendario del gimnasio"></section>
+  <div class="rejilla-areas">
     ${rutinas.map(r => `<section class="tarjeta ap rutina${r.id === hoyToca ? ' hoy-toca' : ''}">
       <div class="tarjeta-cab"><h2>${esc(r.nombre)}</h2><span class="fila-der">${r.id === hoyToca ? '<span class="tipo-pill t-examen">Hoy toca</span>' : ''}<button type="button" class="editar" data-acc="editar-rutina" data-id="${esc(r.id)}" aria-label="Editar ${esc(r.nombre)}">${ICONO_EDITAR}</button></span></div>
       ${r.notas ? `<p class="etiqueta">${esc(r.notas)}</p>` : ''}

@@ -6,6 +6,7 @@ import { esc, num, abrirFormulario, cabeceraGrande } from './ui.js';
 import { paraGanar, nombreCasilla } from './resumen.js';
 import { hueco, limpiar, dibujar } from './grafica.js';
 import { entrada, ajustarTitulo } from './movimiento.js';
+import { pintarCalGym, recargarCalGym } from './calgym.js';
 
 const SEMANAS = 16;   // la gráfica de peso enseña las últimas 16 semanas
 let raiz = null, pesos = [], habitos = [], marcas = {}, mejores = [], ejercicio = null, salud = [], ajustes = {};
@@ -22,6 +23,7 @@ export async function montar(el) {
 export async function refrescar() {
   if (!raiz) return;
   const hoy = hoyISO();
+  recargarCalGym();   // el calendario del gimnasio se pinta solo cuando llegan sus datos
   const [ps, hab, hd, mej, sal, aj] = await Promise.all([
     leer('pesos', { orden: 'fecha' }),
     leer('habitos', { orden: 'orden' }),
@@ -49,11 +51,13 @@ function pintar() {
   const ult = pesos[pesos.length - 1];
   raiz.innerHTML = `<div class="pagina">
     ${cabeceraGrande('Progreso', ult ? `último peso: ${esc(kg(ult.kg))} el ${esc(fechaCorta(ult.fecha))}` : 'aún no hay pesos apuntados')}
+    <section class="tarjeta ap cal-gym" data-calgym aria-label="Calendario del gimnasio"></section>
     <div class="rejilla-2">${tarjetaPeso()}${tarjetaRachas()}</div>
     ${tarjetaSueno()}
     ${tarjetaEjercicios()}
     <section class="tarjeta ap"><div class="acciones"><button type="button" class="boton peq" id="salir">Cerrar sesión</button></div></section>
   </div>`;
+  pintarCalGym(raiz.querySelector('[data-calgym]'));
   ajustarTitulo(raiz);
   requestAnimationFrame(() => dibujar(raiz));
 }

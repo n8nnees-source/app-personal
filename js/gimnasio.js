@@ -432,6 +432,7 @@ function descartar(preguntar = true) {
   const id = ses.id;
   quitarDeCola(x => (x.tabla === 'series' && x.fila.entreno === id) || (x.tabla === 'entrenos' && x.fila.id === id && x.op !== 'borrar'));
   borrar('entrenos', { id });
+  window.dispatchEvent(new CustomEvent('entreno-terminado'));   // el calendario del gimnasio se recarga
   historial = historial.filter(s => s.entreno !== id);
   hechas = [];
   cerrarSesion();
@@ -449,6 +450,7 @@ function terminar(yaElegido = false) {
   if (!yaElegido && !confirm(`¿Terminar ${ses.nombre}? Llevas ${nTrabajo} ${nTrabajo === 1 ? 'serie' : 'series'}.`)) return;
   const fin = new Date().toISOString();
   actualizar('entrenos', { id: ses.id, fin });
+  window.dispatchEvent(new CustomEvent('entreno-terminado'));
   resumen = calcularResumen(Date.parse(fin) - Date.parse(ses.inicio));
   cerrarSesion();
   vista = 'resumen';

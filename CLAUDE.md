@@ -109,6 +109,9 @@ Tabla `ejercicios` (clave `user_id` + `id`): `nombre`, `paso_kg` (paso de la rue
 Pantalla Gimnasio (`js/gimnasio.js`, `#gimnasio`, sin botón en las pestañas): se entra desde Hoy (bloque de gimnasio) o Plan. Cada serie se guarda al marcarla;
 el entreno a medias se recuerda en el dispositivo. «Salir» pregunta Pausar / Terminar y guardar / Descartar (borra el entreno en Supabase
 y quita de la cola sus series pendientes; si aun así llega una serie de un entreno que ya no existe, error 23503, la cola la descarta sin avisar). Descanso: el `descanso` de la rutina si lo tiene, si no `ejercicios.descanso_seg` (calentamiento, máx. 60 s).
+Calendario del gimnasio (`js/calgym.js`, arriba de Progreso y en Plan › Entreno): vista de año con los días de `entrenos` en cereza,
+días del año, racha de semanas seguidas (la semana en curso no la rompe) y días de esta semana; tocar un día abre su entreno.
+Se recarga solo con el evento `entreno-terminado` (lo lanza el gimnasio al terminar o descartar).
 Tabla `agua` (clave `user_id` + `fecha`): `ml`. Se suma con `sumar_agua(p_fecha, p_ml, p_meta)`, que tacha la casilla del agua al llegar a la meta:
 3,5 L, o 4 L si el día tiene un bloque de gimnasio (título con gimnasio/gym/entreno o el nombre de una rutina). Se cambian con `ajustes.datos.agua` (`meta`, `meta_gimnasio`, `casilla`).
 Tabla `pesos` (clave `user_id` + `fecha`): `kg` (30–250).
