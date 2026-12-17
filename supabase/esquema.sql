@@ -225,6 +225,7 @@ create table public.salud (
   fecha date not null,
   horas_sueno numeric(4,2), profundo numeric(4,2), ligero numeric(4,2), rem numeric(4,2),
   pasos int, pulso_reposo int,
+  sueno_bruto text,   -- tramos «fase|inicio|fin» tal cual llegan del atajo (para recalcular)
   actualizado timestamptz not null default now(),
   primary key (user_id, fecha)
 );
@@ -233,4 +234,8 @@ create table public.salud (
 create table privado.salud_tokens (hash text primary key, user_id uuid not null references auth.users on delete cascade, creado timestamptz not null default now());
 -- public.guardar_salud(p_token text, p_datos jsonb): security definer; comprueba la clave, guarda en salud
 -- (sueño hoy, pasos_ayer en el día anterior, pasos_hoy hoy guardando el mayor) y marca las casillas de sueño (>= 7 h)
--- y pasos (>= 10.000) del día que toque. Código completo en las migraciones «salud_y_atajo» y «guardar_salud_pasos_hoy».
+-- y pasos (>= 10.000) del día que toque. Código completo en las migraciones «salud_y_atajo», «guardar_salud_pasos_hoy»,
+-- «sueno_sin_solapes» y «guardar_salud_usa_calcular_sueno».
+-- privado.calcular_sueno(texto, fecha): solo de 18:00 del día anterior a 14:00 (Madrid); cada trocito de la noche cuenta una vez
+-- con una sola fase (Despierto > Profundo > REM > Ligero > Dormido); solo el bloque principal (huecos de > 90 min separan bloques).
+-- privado.recalcular_sueno(user_id, fecha): vuelve a calcular un día con su sueno_bruto (solo desde SQL).
