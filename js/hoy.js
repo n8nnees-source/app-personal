@@ -5,6 +5,7 @@ import { leer, guardar, borrar, crear, marcarHecho } from './datos.js';
 import { hoyISO, sumarDias, diaSemana, lunesDe, minutos, minutosAhora, deISO, MESES, MESES_CORTOS, DIAS, DIAS_PLURAL } from './fechas.js';
 import { esc, nuevoId, num, abrirFormulario } from './ui.js';
 import { entrada, entradaCentro, ajustarTitulo, sinMovimiento } from './movimiento.js';
+import { conHorasDeRezo, normalizar, loImportante, planes, aHora, sinTildes } from './resumen.js';
 
 const TIPOS = [['tu', 'tú'], ['estudio', 'estudio'], ['comida', 'comida'], ['rezo', 'rezo'], ['negocio', 'negocio']];
 const RESULTADOS = [['interesado', 'Interesado'], ['otro_dia', 'Llamar otro día'], ['no_coge', 'No lo coge'], ['no', 'No le interesa']];
@@ -30,6 +31,7 @@ let base = null;                // el día de hoy (cambia a las 5:00)
 let desp = 0;                   // qué día se ve: 0 = hoy, 1 = mañana, -1 = ayer…
 let existe = false;             // si el día que se ve ya tiene su fila en Supabase
 let fecha, dia, foco = '', habitos = [], marcas = {}, llamadas = [], ajustes = {};
+let siguiente = null;            // el día después del que se ve: { fecha, plan, eventos } para la tarjeta «Mañana»
 let verCasillasDe = 0;          // 0 = hoy, 1 = ayer
 let editandoCasillas = false;
 let verEmpresas = false;
@@ -60,7 +62,8 @@ export async function refrescar() {
   fecha = sumarDias(base, desp);
   const turno = ++leyendo;
   const ds = diaSemana(fecha), lunes = lunesDe(fecha);
-  const [filasDia, plantilla, rezos, sem, hab, hd, ll, aj] = await Promise.all([
+  const fSig = sumarDias(fecha, 1);
+  const [filasDia, plantilla, rezos, sem, hab, hd, ll, aj, planSig, evSig] = await Promise.all([
     leer('dias', { filtro: q => q.eq('fecha', fecha), cache: 'dia:' + fecha }),
     leer('plantillas', { filtro: q => q.eq('dia_semana', ds), cache: 'plantilla:' + ds }),
     leer('rezos', { filtro: q => q.eq('fecha', fecha), cache: 'rezos:' + fecha }),
@@ -69,6 +72,8 @@ export async function refrescar() {
     leer('habitos_dia', { filtro: q => q.gte('fecha', sumarDias(fecha, -400)), cache: 'habitos_dia' }),
     leer('llamadas', { orden: 'orden' }),
     leer('ajustes'),
+    planes(fSig, fSig),
+    leer('eventos', { filtro: q => q.eq('fecha', fSig), cache: 'eventos:' + fSig }),
   ]);
   if (turno !== leyendo || saliendo) return;   // llegó otra lectura más nueva, o el titular se está yendo
   dia = filasDia.find(d => d.fecha === fecha);
@@ -91,29 +96,8 @@ export async function refrescar() {
   marcas = Object.fromEntries(hd.map(f => [f.fecha, f.marcadas || {}]));
   llamadas = ll;
   ajustes = aj[0]?.datos ?? {};
+  siguiente = { fecha: fSig, plan: planSig[fSig], eventos: evSig.filter(e => e.tipo !== 'cancelado') };
   pintar();
-}
-
-// Al crear el día desde la plantilla, los bloques de rezo (tipo «rezo» y título Fajr, Dhuhr, Asr, Maghrib o Isha)
-// cogen la hora de la tabla rezos de ese día. Si el bloque tiene «hasta», se mueve igual para conservar la duración.
-const REZOS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
-const aHora = m => `${dos(Math.floor(m / 60) % 24)}:${dos(m % 60)}`;
-function conHorasDeRezo(bloques, horas) {
-  if (!horas) return bloques;
-  return bloques.map(b => {
-    const nombre = b.tipo === 'rezo' && REZOS.find(r => new RegExp(`\\b${r}\\b`, 'i').test(b.titulo || ''));
-    const nueva = nombre && horas[nombre] ? String(horas[nombre]).slice(0, 5) : null;
-    if (!nueva) return b;
-    const hasta = b.hasta ? aHora(minutos(nueva) + minutos(b.hasta) - minutos(b.hora)) : b.hasta;
-    return { ...b, hora: nueva, hasta };
-  });
-}
-
-// Bloques y comidas: ordenados por hora y con id (por si Claude escribió alguno sin id)
-function normalizar(lista, prefijo) {
-  return (Array.isArray(lista) ? lista : [])
-    .map((x, i) => ({ ...x, id: x.id || prefijo + i, ...(prefijo === 'b' ? { detalles: Array.isArray(x.detalles) ? x.detalles : [] } : {}) }))
-    .sort((a, b) => minutos(a.hora) - minutos(b.hora));
 }
 
 // ---------- El reloj del bloque actual ----------
@@ -241,7 +225,6 @@ function textoVista(v) {
 }
 
 // Bloques que no se pueden adelantar: los rezos y los que empiezan como algún texto de ajustes.datos.hora_fija
-const sinTildes = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 const horaFija = b => b.tipo === 'rezo' || (ajustes.hora_fija || []).some(t => sinTildes(b.titulo).startsWith(sinTildes(t)));
 
 let idxPintado = -1, vistaPintada = '';
@@ -259,7 +242,8 @@ function tic() {
 }
 
 // ---------- Cálculos ----------
-const necesarias = () => ajustes.casillas_para_ganar || Math.max(1, habitos.length - 1);
+// Se gana el día con el 80 % de las casillas activas, redondeando hacia arriba (con 9 casillas, 8)
+const necesarias = () => Math.max(1, Math.ceil(habitos.length * 0.8));
 const marcadasEn = f => habitos.filter(h => marcas[f]?.[h.id] === true).length;
 const ganado = f => habitos.length > 0 && marcadasEn(f) >= necesarias();
 const estadoDe = t => t.estado || (t.hecho ? 'hecho' : 'pendiente');
@@ -294,6 +278,7 @@ function pintar() {
     ${tuDia(desp === 0 ? infoAhora() : null)}
     <div class="principal">
       ${centro(v)}
+      ${tarjetaManana()}
       <div class="dos">${tarjetaTres()}${tarjetaSemana()}</div>
       ${tarjetaCasillas()}
       <div class="dos">${tarjetaComidas()}${tarjetaLlamadas()}</div>
@@ -329,15 +314,16 @@ function fraseBloque(b, finHora, empieza) {
   return det ? `${esc(det)}, ${esc(rango)}.` : `${esc(rango.charAt(0).toUpperCase() + rango.slice(1))}.`;
 }
 const finDe = b => b.hasta || dia.bloques[dia.bloques.indexOf(b) + 1]?.hora || null;
-const botonCompletar = (b, hecho) => `<button type="button" class="boton principal-b" data-acc="hecho" data-id="${esc(b.id)}" aria-pressed="${!!hecho}">${hecho ? 'Completado · deshacer' : 'Completar bloque'}</button>`;
+const botonCompletar = (b, h) => { const hecho = h === true; return  `<button type="button" class="boton principal-b" data-acc="hecho" data-id="${esc(b.id)}" aria-pressed="${!!hecho}">${hecho ? 'Completado · deshacer' : 'Completar bloque'}</button>`; };
 
 function centro(v) {
   const nh = habitos.length, mh = marcadasEn(fecha), bs = dia.bloques;
-  const hb = bs.filter(b => dia.hechos[b.id]).length, total = nh + bs.length;
+  const hb = bs.filter(b => dia.hechos[b.id] === true).length, total = nh + bs.length - bs.filter(b => saltado(b.id)).length;
   const pct = total ? Math.round(100 * (mh + hb) / total) : 0, r = racha();
   const meta = ajustes.meta_llamadas || 10;
   const { a, sig } = v;
   let titulo, frase, botones, nota = '';
+  const idSaltar = idCentro(v);
   const adelantar = () => {
     const fija = horaFija(sig);
     if (fija) nota = `<p class="etiqueta nota-fija">«${esc(sig.titulo)}» tiene hora fija: no se puede adelantar.</p>`;
@@ -395,8 +381,9 @@ function centro(v) {
         ${v.tipo === 'vacio' ? '' : `<button type="button" class="flecha flecha-mini" data-acc="mirar" data-i="${siguienteDe(v)}" aria-label="Bloque siguiente" ${siguienteDe(v) >= dia.bloques.length ? 'disabled' : ''}>${FLECHA_DER}</button>`}
       </div>
       <span class="linea" aria-hidden="true"></span>
-      <p class="entradilla">${frase} Foco de la semana: <button type="button" class="foco-enl${foco ? '' : ' vacio'}" data-acc="editar-foco">${foco ? esc(foco) : 'toca para escribirlo'}</button></p>
+      <p class="entradilla">${frase}</p>
       <div class="botones">${botones}</div>
+      ${idSaltar ? `<button type="button" class="enlace saltar" data-acc="saltar" data-id="${esc(idSaltar)}">${saltado(idSaltar) ? 'Al final sí lo voy a hacer' : 'No lo voy a hacer'}</button>` : ''}
       ${nota}
     </div>
     ${cifra('c1', mh, '/' + nh, 'casillas hechas')}
@@ -410,15 +397,15 @@ function centro(v) {
 function tuDia(a) {
   const bs = dia.bloques, nombreDias = DIAS_PLURAL[diaSemana(fecha) - 1];
   const filas = bs.map((b, i) => {
-    const hecho = !!dia.hechos[b.id], actual = a && i === a.idx && a.modo !== 'antes';
+    const hecho = dia.hechos[b.id] === true, sal = saltado(b.id), actual = a && i === a.idx && a.modo !== 'antes';
     const det = b.detalles.length || b.motivo
       ? `<details data-det="${esc(b.id)}"${abiertos.has(b.id) ? ' open' : ''}><summary>Detalles</summary>
           ${b.detalles.length ? `<ul>${b.detalles.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}${b.motivo ? `<p class="motivo">${esc(b.motivo)}</p>` : ''}</details>` : '';
-    return `<li class="bl${hecho ? ' hecho' : ''}${actual ? ' actual' : ''}${b.id === verId ? ' viendo' : ''}">
+    return `<li class="bl${hecho ? ' hecho' : ''}${sal ? ' saltado' : ''}${actual ? ' actual' : ''}${b.id === verId ? ' viendo' : ''}">
       <div class="bl-fila">
         <button type="button" class="bl-check" data-acc="hecho" data-id="${esc(b.id)}" aria-pressed="${hecho}" aria-label="${hecho ? 'Desmarcar' : 'Marcar como hecho'}: ${esc(b.titulo)}"><span class="bl-c">${CHECK}</span></button>
         <button type="button" class="bl-tick" data-acc="ver" data-id="${esc(b.id)}" aria-label="Ver en el centro: ${esc(b.titulo)}">
-          <span class="bl-h">${esc(b.hora)}</span><span class="bl-t">${esc(b.titulo)}</span>
+          <span class="bl-h">${esc(b.hora)}</span><span class="bl-t">${esc(b.titulo)}${sal ? '<span class="bl-s"> · no lo vas a hacer</span>' : ''}</span>
         </button>
         ${botonEditar('editar-bloque', `data-id="${esc(b.id)}"`, 'Editar ' + b.titulo)}
       </div>
@@ -427,7 +414,7 @@ function tuDia(a) {
     </li>`;
   }).join('');
   return `<aside class="tarjeta tu-dia ap" aria-label="Tu día">
-    <div class="tarjeta-cab"><h2>Tu día</h2><span class="etiqueta">${bs.filter(b => dia.hechos[b.id]).length} de ${bs.length}</span></div>
+    <div class="tarjeta-cab"><h2>Tu día</h2><span class="etiqueta">${bs.filter(b => dia.hechos[b.id] === true).length} de ${bs.filter(b => !saltado(b.id)).length}</span></div>
     ${bs.length ? `<ol class="bloques">${filas}</ol>` : `<p class="vacio">Aún no hay bloques. Añade uno, guarda una plantilla para los ${esc(nombreDias)} o pídele a Claude que te escriba el día.</p>`}
     <div class="acciones">
       <button type="button" class="boton peq" data-acc="nuevo-bloque">Añadir bloque</button>
@@ -435,6 +422,26 @@ function tuDia(a) {
       <button type="button" class="enlace" data-acc="desmarcar">Desmarcar todo</button>` : ''}
     </div>
   </aside>`;
+}
+
+// ----- Mañana: el primer bloque del día siguiente y luego solo lo importante (más sus eventos) -----
+const NOMBRE_EVENTO = { examen: 'Examen', entrega: 'Entrega', cita: 'Cita', otro: 'Evento' };
+function tarjetaManana() {
+  if (!siguiente?.plan) return '';
+  const { plan, eventos, fecha: f } = siguiente, d = deISO(f);
+  const filas = [
+    ...loImportante(plan.bloques, { primero: true, extra: ajustes.importantes || [] })
+      .map(b => ({ orden: minutos(b.hora), html: `<span class="bl-h">${esc(b.hora)}</span><span class="res-t">${esc(b.titulo)}</span>` })),
+    ...eventos.map(e => {
+      const h = e.hora ? String(e.hora).slice(0, 5) : null;
+      return { orden: h ? minutos(h) : -1, html: `<span class="bl-h">${h ? esc(h) : 'día'}</span><span class="res-t">${esc(e.titulo)}</span><span class="tipo-pill t-${esc(e.tipo)}">${NOMBRE_EVENTO[e.tipo] || 'Evento'}</span>` };
+    }),
+  ].sort((a, b) => a.orden - b.orden);
+  return `<section class="tarjeta ap manana" aria-label="Resumen del día siguiente">
+    <div class="tarjeta-cab"><h2>${esc(mayus(nombreDia(desp + 1)))}</h2><span class="etiqueta">${DIAS[diaSemana(f) - 1]} ${d.getDate()}${plan.existe ? '' : ' · según la plantilla'}</span></div>
+    ${filas.length ? `<ol class="resumen">${filas.map(x => `<li>${x.html}</li>`).join('')}</ol>` : '<p class="vacio">Aún no hay nada.</p>'}
+    <div class="acciones"><button type="button" class="boton peq" data-acc="dia" data-d="1">Ver ${desp === 0 ? 'mañana' : 'ese día'} entero</button></div>
+  </section>`;
 }
 
 // ----- Las 3 de hoy -----
@@ -467,7 +474,8 @@ function tarjetaSemana() {
     return `<circle class="zona" cx="${x(i)}" cy="${y(v)}" r="14"><title>${DIAS[diaSemana(dias[i]) - 1]} ${d.getDate()} ${MESES_CORTOS[d.getMonth()]}: ${v} %</title></circle>`;
   }).join('');
   return `<section class="tarjeta ap">
-    <div class="tarjeta-cab"><h2>Progreso de la semana</h2></div>
+    <div class="tarjeta-cab"><h2>Esta semana</h2></div>
+    <button type="button" class="foco-semana${foco ? '' : ' vacio'}" data-acc="editar-foco"><span class="etiqueta">Foco de la semana</span><span class="foco-t">${foco ? esc(foco) : 'Toca para escribirlo'}</span></button>
     <p class="cifra-semana"><span data-contar="${media}">${media}</span><span class="tenue">%</span></p>
     <p class="etiqueta">media de casillas, últimos 7 días</p>
     <svg class="grafica" viewBox="0 0 ${W} ${H}" role="img" aria-label="Casillas por día: ${vals.join(', ')} por ciento">
@@ -607,22 +615,26 @@ async function cambiarDia(campo, cambio) {
   dia[campo] = campo === 'tres' ? nueva : normalizar(nueva, campo === 'bloques' ? 'b' : 'c');
   asegurarDia();
   guardar('dias', { fecha: f, [campo]: dia[campo] });
-  pintar();
+  if (!saliendo) pintar();   // si el titular se está yendo, ya repinta él al acabar
 }
 
+// valor: true (hecho) o "saltado" (no lo voy a hacer). Si ya tenía ese valor, se quita.
 function alternarHecho(id, valor = true) {
   const v = vistaCentro();
   const enCentro = idCentro(v) === id;
   const esBloque = dia.bloques.some(b => b.id === id);
+  const antes = dia.hechos[id];
   verId = null;   // al tachar o destachar, el centro vuelve siempre a la regla de «lo de ahora»
-  if (!dia.hechos[id]) {   // tachar
+  if (antes !== valor) {   // tachar, o pasar de saltado a hecho (o al revés)
     ponerHecho(id, valor);
-    if (esBloque && desp === 0) localStorage.setItem(CLAVE_ULTIMO, JSON.stringify({ fecha, id }));
+    if (esBloque && desp === 0 && valor === true) localStorage.setItem(CLAVE_ULTIMO, JSON.stringify({ fecha, id }));
+    if (esBloque && (valor === true || antes === true)) unirTres(id, valor === true);
     if (enCentro) salirYPintar(); else pintar();
     return;
   }
   // desmarcar
   ponerHecho(id, null);
+  if (esBloque && antes === true) unirTres(id, false);
   const u = leerUltimo();
   if (!esBloque || u?.fecha !== fecha || u.id !== id) { pintar(); return; }
   // Es el último que completaste: el centro vuelve a él y, si se había adelantado lo siguiente, vuelve a su hora
@@ -638,6 +650,15 @@ function alternarHecho(id, valor = true) {
   }
   pintar();
   entradaCentro(raiz);
+}
+
+// «Las 3 de hoy» unidas a un bloque (campo "bloque"): al tachar el bloque se marcan Hecho; al destacharlo, vuelven a Pendiente
+function unirTres(id, hecho) {
+  const cambia = t => t.bloque === id && (hecho ? estadoDe(t) !== 'hecho' : estadoDe(t) === 'hecho');
+  if (!dia.tres.some(cambia)) return;
+  const nuevo = t => cambia(t) ? { ...t, estado: hecho ? 'hecho' : 'pendiente', hecho } : t;
+  dia.tres = dia.tres.map(nuevo);
+  cambiarDia('tres', ts => ts.map(nuevo));
 }
 
 // Enseñar un bloque en el centro sin cambiar nada (null = volver a lo de ahora)
@@ -698,6 +719,7 @@ function alHacerClic(e) {
   const { acc, id } = el.dataset;
   switch (acc) {
     case 'hecho': alternarHecho(id); break;
+    case 'saltar': alternarHecho(id, 'saltado'); break;
     case 'pausar': alternarPausa(); break;
     case 'adelantar': adelantarSiguiente(); break;
     case 'descanso': alternarDescanso(true); break;
@@ -781,15 +803,21 @@ function formularioTres() {
   const t = i => dia.tres[i]?.texto || '';
   abrirFormulario({
     titulo: 'Las 3 de hoy',
-    campos: [0, 1, 2].map(i => ({ nombre: 't' + i, etiqueta: `${i + 1}. ${['Lo primero', 'Lo segundo', 'Lo tercero'][i]}`, valor: t(i) })),
+    campos: [0, 1, 2].flatMap(i => [
+      { nombre: 't' + i, etiqueta: `${i + 1}. ${['Lo primero', 'Lo segundo', 'Lo tercero'][i]}`, valor: t(i) },
+      { nombre: 'b' + i, etiqueta: 'Se marca sola al tachar el bloque (opcional)', tipo: 'select', valor: dia.tres[i]?.bloque || '',
+        opciones: [['', 'Ninguno'], ...dia.bloques.map(b => [b.id, `${b.hora} · ${b.titulo}`])] },
+    ]),
     alGuardar: v => {
       // Si una no cambia de texto, conserva su estado (y los demás campos, como su bloque)
       cambiarDia('tres', ts => [0, 1, 2].map(i => {
         const txt = v['t' + i];
         if (!txt) return null;
+        const bloque = v['b' + i] || null;
         const antes = ts.find(x => x.texto === txt);
-        if (antes) return antes;
-        return { texto: txt, estado: 'pendiente', hecho: false };
+        const t = antes ? { ...antes } : { texto: txt, estado: 'pendiente', hecho: false };
+        if (bloque) t.bloque = bloque; else delete t.bloque;
+        return t;
       }).filter(Boolean));
     },
   });

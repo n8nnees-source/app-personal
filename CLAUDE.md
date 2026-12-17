@@ -43,7 +43,14 @@ Antes de cada `git push`, busca textos personales en la carpeta.
 - Guardar sin pisar a Claude: un tick va por la función `poner_hecho(p_fecha, p_id, p_valor)` (solo cambia esa clave de `hechos`);
   bloques, comidas y «las 3» se vuelven a leer de Supabase justo antes de guardar y se guarda solo esa columna (`cambiarDia` en `hoy.js`).
   Hoy se relee al volver a la pestaña y cada 3 minutos.
-- Casillas del día: se gana el día con `ajustes.datos.casillas_para_ganar` (9) marcadas.
+- Casillas del día: se gana el día con el 80 % de las casillas activas, redondeando hacia arriba (se calcula solo;
+  `ajustes.datos.casillas_para_ganar` ya no se usa). Una casilla que sobra se desactiva (`activo = false`), no se borra.
+- «No lo voy a hacer»: `hechos[id] = "saltado"` (gris, no cuenta en el % del día y deja de estar pendiente). Lo hecho es `true`.
+  Al montar el día por la noche, un bloque con `"saltado"` es uno que se descartó: no lo cuentes como hecho.
+- «Las 3 de hoy» pueden llevar `"bloque": "<id>"`: al tachar ese bloque se marcan Hecho solas (y vuelven a Pendiente al destacharlo).
+- «Lo importante» de un día (tarjeta Mañana, Calendario, Semana) está en `js/resumen.js`: estudio y negocio sí; comida y rezo no;
+  el resto si el título lleva gimnasio, examen, llamar, cita… o una palabra de `ajustes.datos.importantes`. Un bloque puede
+  forzarlo con `"importante": true/false`.
 - `sw.js` usa «primero la red» sin caché del navegador: los cambios de archivos se ven solos. Sube `VERSION` solo si cambias `sw.js`; al detectarlo, la app se recarga sola una vez.
 - Estilos: `[hidden]` lleva `display: none !important`; no lo quites (si no, `display: grid/flex` anula `hidden`).
 - Diseño «V2 · fusión mejorada», carbón y cereza: colores solo con las variables de `:root` (nada de colores sueltos), Instrument Serif + Instrument Sans,
@@ -61,7 +68,9 @@ Tu `user_id`: `select id from auth.users where email = '<correo del usuario>';`
 Como SQL directo no tiene sesión, pon siempre `user_id` a mano.
 
 Tabla `dias` (clave `user_id` + `fecha`): `bloques` jsonb, `hechos` jsonb `{"id": true}` (bloques y comidas), `comidas` jsonb, `nota` text,
-`tres` jsonb («Las 3 de hoy», máximo 3): `[{"texto":"…","estado":"pendiente","hecho":false}]` (`estado`: `pendiente` | `en_curso` | `hecho`).
+`tres` jsonb («Las 3 de hoy», máximo 3): `[{"texto":"…","estado":"pendiente","hecho":false,"bloque":"b3"}]` (`estado`: `pendiente` | `en_curso` | `hecho`; `bloque` opcional).
+`hechos`: `{"b3": true, "b5": "saltado"}`. Para tachar uno desde SQL (`poner_hecho` necesita sesión, así que aquí no vale):
+`update dias set hechos = hechos || '{"b3": true}'::jsonb where user_id = '<uid>' and fecha = '…';`
 Tabla `eventos` (clave `user_id` + `id`, pestaña Calendario): `fecha` date, `hora`/`hasta` time o `null` (= todo el día), `titulo`, `notas`,
 `tipo`: `examen` | `entrega` | `cita` | `cancelado` | `otro`. Los exámenes salen con cuenta atrás en «Próximas dos semanas».
 Tabla `semanas` (clave `user_id` + `lunes`, siempre un lunes): `foco` text («Foco de la semana»).
