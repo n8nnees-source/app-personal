@@ -54,6 +54,7 @@ Antes de cada `git push`, busca textos personales en la carpeta.
   el resto si el título lleva gimnasio, examen, llamar, cita… o una palabra de `ajustes.datos.importantes`. Un bloque puede
   forzarlo con `"importante": true/false`.
 - `sw.js` usa «primero la red» sin caché del navegador: los cambios de archivos se ven solos. Sube `VERSION` solo si cambias `sw.js`; al detectarlo, la app se recarga sola una vez.
+  Al abrir una página, solo la app (`/app-personal/`, `index.html`) recibe `index.html`; las demás (`prototipo.html`) se piden tal cual.
 - Estilos: `[hidden]` lleva `display: none !important`; no lo quites (si no, `display: grid/flex` anula `hidden`).
 - Diseño «V2 · fusión mejorada», carbón y cereza: colores solo con las variables de `:root` (nada de colores sueltos), Instrument Serif + Instrument Sans,
   sin MAYÚSCULAS espaciadas. Móvil: una columna y pestañas abajo; desde 900 px pestañas en la cabecera; desde 1100 px «Tu día» a la izquierda.

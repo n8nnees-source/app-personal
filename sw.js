@@ -4,7 +4,7 @@
 // - Librerías externas con versión fija (Supabase, letras): «primero la copia guardada», no cambian.
 // Los datos (Supabase) NO pasan por aquí: van siempre directos.
 // VERSION solo hace falta subirla si cambias ESTE archivo; los demás se actualizan solos.
-const VERSION = 'v4';
+const VERSION = 'v5';
 const CACHE = 'mi-app-' + VERSION;
 const ARCHIVOS = [
   './', './index.html', './manifest.json', './css/estilos.css',
@@ -37,7 +37,11 @@ self.addEventListener('fetch', e => {
 
 async function primeroLaRed(e) {
   const cache = await caches.open(CACHE);
-  const peticion = e.request.mode === 'navigate' ? new URL('./index.html', self.location).href : e.request.url;
+  // Abrir la app (/app-personal/ o index.html, con o sin ?vista=…) da siempre index.html.
+  // Otras páginas (p. ej. prototipo.html) se piden tal cual: antes también recibían index.html.
+  const url = new URL(e.request.url), raiz = new URL('./', self.location).pathname;
+  const esLaApp = e.request.mode === 'navigate' && (url.pathname === raiz || url.pathname === raiz + 'index.html');
+  const peticion = esLaApp ? new URL('./index.html', self.location).href : e.request.url;
   const red = fetch(peticion, { cache: 'no-cache' }).then(resp => {
     if (resp.ok) cache.put(peticion, resp.clone());
     return resp;
