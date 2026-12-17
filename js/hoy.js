@@ -1,11 +1,12 @@
 // Pestaña «Hoy» (diseño «V2 · fusión mejorada»): tu día a la izquierda, lo de ahora en grande en el centro
 // con 4 cifras, las 3 de hoy, progreso de la semana, casillas, comidas y llamadas.
 // Ningún texto personal aquí: todo sale de la base de datos.
-import { leer, guardar, borrar, crear, marcarHecho, llamarFuncion } from './datos.js';
+import { leer, guardar, borrar, crear, marcarHecho, llamarFuncion, sumarAgua } from './datos.js';
 import { hoyISO, sumarDias, diaSemana, lunesDe, minutos, minutosAhora, deISO, MESES, MESES_CORTOS, DIAS, DIAS_PLURAL } from './fechas.js';
 import { esc, nuevoId, num, abrirFormulario } from './ui.js';
 import { entrada, entradaCentro, ajustarTitulo, sinMovimiento } from './movimiento.js';
-import { conHorasDeRezo, normalizar, loImportante, planes, aHora, sinTildes, paraGanar } from './resumen.js';
+import { conHorasDeRezo, normalizar, loImportante, planes, aHora, sinTildes, paraGanar, nombreCasilla, esBloqueDeGym, rutinaDeBloque, hayGimnasio } from './resumen.js';
+import { enCurso as entrenoEnCurso } from './gimnasio.js';
 
 const TIPOS = [['tu', 'tú'], ['estudio', 'estudio'], ['comida', 'comida'], ['rezo', 'rezo'], ['negocio', 'negocio']];
 const RESULTADOS = [['interesado', 'Interesado'], ['otro_dia', 'Llamar otro día'], ['no_coge', 'No lo coge'], ['no', 'No le interesa']];
@@ -32,6 +33,7 @@ let desp = 0;                   // qué día se ve: 0 = hoy, 1 = mañana, -1 = a
 let existe = false;             // si el día que se ve ya tiene su fila en Supabase
 let fecha, dia, foco = '', habitos = [], marcas = {}, llamadas = [], ajustes = {};
 let salud = null;
+let agua = 0, rutinas = [];      // ml bebidos el día que se ve · rutinas del gimnasio (para saber si hay gimnasio)
 // Cambio de planes: lo escrito sobrevive a los repintados; estado = null | 'pensando' | {ok, texto}
 let textoCambio = '', estadoCambio = null;               // sueño de la noche anterior (tabla salud, lo manda el atajo del iPhone)
 let siguiente = null;            // el día después del que se ve: { fecha, plan, eventos } para la tarjeta «Mañana»
@@ -76,7 +78,7 @@ export async function refrescar() {
   const turno = ++leyendo;
   const ds = diaSemana(fecha), lunes = lunesDe(fecha);
   const fSig = sumarDias(fecha, 1);
-  const [filasDia, plantilla, rezos, sem, hab, hd, ll, aj, planSig, evSig, sal] = await Promise.all([
+  const [filasDia, plantilla, rezos, sem, hab, hd, ll, aj, planSig, evSig, sal, ag, rts] = await Promise.all([
     leer('dias', { filtro: q => q.eq('fecha', fecha), cache: 'dia:' + fecha }),
     leer('plantillas', { filtro: q => q.eq('dia_semana', ds), cache: 'plantilla:' + ds }),
     leer('rezos', { filtro: q => q.eq('fecha', fecha), cache: 'rezos:' + fecha }),
@@ -88,6 +90,8 @@ export async function refrescar() {
     planes(fSig, fSig),
     leer('eventos', { filtro: q => q.eq('fecha', fSig), cache: 'eventos:' + fSig }),
     leer('salud', { filtro: q => q.eq('fecha', fecha), cache: 'salud:' + fecha }),
+    leer('agua', { filtro: q => q.eq('fecha', fecha), cache: 'agua:' + fecha }),
+    leer('rutinas', { orden: 'orden' }),
   ]);
   if (turno !== leyendo || saliendo) return;   // llegó otra lectura más nueva, o el titular se está yendo
   dia = filasDia.find(d => d.fecha === fecha);
@@ -111,6 +115,8 @@ export async function refrescar() {
   llamadas = ll;
   ajustes = aj[0]?.datos ?? {};
   salud = sal.find(s => s.fecha === fecha) ?? null;
+  agua = Number(ag.find(a => a.fecha === fecha)?.ml ?? 0);
+  rutinas = rts;
   siguiente = { fecha: fSig, plan: planSig[fSig], eventos: evSig.filter(e => e.tipo !== 'cancelado') };
   pintar();
 }
@@ -264,11 +270,7 @@ const ganado = f => habitos.length > 0 && marcadasEn(f) >= necesarias();
 const estadoDe = t => t.estado || (t.hecho ? 'hecho' : 'pendiente');
 
 // Un nombre puede llevar {horas}: se cambia por el límite de móvil vigente en esa fecha
-function nombreHabito(h, f) {
-  if (!h.nombre.includes('{horas}')) return h.nombre;
-  const lim = (ajustes.limites_movil || []).filter(l => l.desde <= f).sort((a, b) => a.desde < b.desde ? -1 : 1).pop();
-  return h.nombre.replace('{horas}', lim ? lim.horas : '?');
-}
+const nombreHabito = (h, f) => nombreCasilla(h, f, ajustes);
 
 function racha() {
   let i = ganado(hoyISO(0)) ? 0 : 1, r = 0;
@@ -298,6 +300,7 @@ function pintar() {
       ${tarjetaCambio()}
       ${tarjetaManana()}
       <div class="dos">${tarjetaTres()}${tarjetaSemana()}</div>
+      ${tarjetaAgua()}
       ${tarjetaCasillas()}
       <div class="dos">${tarjetaComidas()}${tarjetaLlamadas()}</div>
     </div>
@@ -413,6 +416,7 @@ function centro(v) {
       <span class="linea" aria-hidden="true"></span>
       <p class="entradilla">${frase}</p>
       <div class="botones">${botones}</div>
+      ${enlaceGym(v)}
       ${idSaltar ? `<button type="button" class="enlace saltar" data-acc="saltar" data-id="${esc(idSaltar)}">${saltado(idSaltar) ? 'Al final sí lo voy a hacer' : 'No lo voy a hacer'}</button>` : ''}
       ${nota}
     </div>
@@ -507,6 +511,50 @@ async function enviarCambio() {
     estadoCambio = { ok: false, texto: textos[r?.error] || r?.mensaje || 'No ha salido bien. Prueba otra vez.' };
   }
   if (f === fecha) pintar();
+}
+
+// ----- Gimnasio: si lo del centro es el gimnasio, un enlace para apuntar el entreno en directo -----
+function enlaceGym(v) {
+  if (desp !== 0) return '';
+  const b = v.tipo === 'bloque' ? v.a.b : v.tipo === 'proximo' ? v.sig : v.tipo === 'ver' ? v.b : null;
+  const curso = entrenoEnCurso();
+  if (!curso && !(b && esBloqueDeGym(b, rutinas))) return '';
+  const r = b ? rutinaDeBloque(b, rutinas) : null;
+  return `<button type="button" class="boton gym-entrar" data-acc="gym" data-id="${esc(r?.id ?? '')}">${curso ? `Seguir con el entreno de ${esc(curso.nombre)}` : r ? `Empezar entreno de ${esc(r.nombre)}` : 'Empezar entreno'}</button>`;
+}
+
+// ----- Agua: +250 / +500 ml y deshacer. La casilla del agua se tacha sola al llegar a la meta del día -----
+const metaAgua = () => hayGimnasio(dia.bloques, rutinas) ? (ajustes.agua?.meta_gimnasio ?? 4000) : (ajustes.agua?.meta ?? 3500);
+const claveDeshacer = () => 'app:agua-deshacer:' + fecha;
+const vasos = () => { try { return JSON.parse(localStorage.getItem(claveDeshacer())) || []; } catch { return []; } };
+const litros = ml => num(ml / 1000, 2);
+function tarjetaAgua() {
+  if (desp > 0) return '';
+  const meta = metaAgua(), p = Math.min(1, agua / meta), gym = hayGimnasio(dia.bloques, rutinas);
+  return `<section class="tarjeta ap agua" aria-label="Agua">
+    <div class="tarjeta-cab"><h2>Agua</h2><span class="etiqueta">meta ${litros(meta)} L${gym ? ' · hay gimnasio' : ''}</span></div>
+    <p class="agua-cifra"><span class="agua-l">${litros(agua)}</span><span class="agua-de"> / ${litros(meta)} L</span>${agua >= meta ? ' <span class="etiqueta cereza">conseguido</span>' : ''}</p>
+    <div class="barra agua-barra" role="progressbar" aria-label="Agua bebida" aria-valuemin="0" aria-valuemax="${meta}" aria-valuenow="${agua}"><i style="--p:${p.toFixed(3)}"></i></div>
+    <div class="agua-bot">
+      <button type="button" class="boton" data-acc="agua" data-ml="250">+250 ml</button>
+      <button type="button" class="boton" data-acc="agua" data-ml="500">+500 ml</button>
+      <button type="button" class="enlace" data-acc="agua-deshacer" ${vasos().length ? '' : 'disabled'}>Deshacer</button>
+    </div>
+  </section>`;
+}
+function cambiarAgua(ml) {
+  const meta = metaAgua(), antes = agua;
+  agua = Math.max(0, agua + ml);
+  sumarAgua(fecha, agua - antes, meta);
+  // Lo mismo que hará Supabase con la casilla (así se ve ya y no se pisa al tachar otra)
+  const id = ajustes.agua?.casilla ?? 'agua';
+  if (habitos.some(h => h.id === id)) {
+    const m = { ...(marcas[fecha] || {}) };
+    if (agua >= meta && antes < meta) { m[id] = true; recienMarcada = id; }
+    if (agua < meta && antes >= meta) delete m[id];
+    marcas[fecha] = m;
+  }
+  pintar();
 }
 
 // ----- Las 3 de hoy -----
@@ -785,6 +833,20 @@ function alHacerClic(e) {
   switch (acc) {
     case 'hecho': alternarHecho(id); break;
     case 'saltar': alternarHecho(id, 'saltado'); break;
+    case 'gym': window.dispatchEvent(new CustomEvent('ir-gimnasio', { detail: id || null })); break;
+    case 'agua': {
+      const ml = Number(el.dataset.ml), vs = vasos();
+      localStorage.setItem(claveDeshacer(), JSON.stringify([...vs, ml].slice(-20)));
+      cambiarAgua(ml);
+      break;
+    }
+    case 'agua-deshacer': {
+      const vs = vasos(), ml = vs.pop();
+      if (!ml) break;
+      localStorage.setItem(claveDeshacer(), JSON.stringify(vs));
+      cambiarAgua(-Math.min(ml, agua));
+      break;
+    }
     case 'sueno': {
       const f = [['profundo', 'Profundo'], ['ligero', 'Ligero'], ['rem', 'REM']].filter(([k]) => salud?.[k] != null).map(([k, n]) => `${n}: ${horasTexto(salud[k])}`);
       alert([`Sueño: ${horasTexto(salud.horas_sueno)} (día ${tipoDia(salud.horas_sueno)})`, ...f, salud.pasos != null ? `Pasos: ${num(salud.pasos)}` : '', salud.pulso_reposo ? `Pulso en reposo: ${salud.pulso_reposo}` : ''].filter(Boolean).join('\n'));

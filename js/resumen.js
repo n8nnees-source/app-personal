@@ -69,3 +69,22 @@ export const estaSaltado = (hechos, id) => hechos?.[id] === 'saltado';
 
 // Casillas: se gana el día con el 80 % de las casillas activas, redondeando hacia arriba
 export const paraGanar = nActivas => Math.max(1, Math.ceil(nActivas * 0.8));
+
+// Nombre de una casilla: {horas} se cambia por el límite de móvil vigente en esa fecha (ajustes.limites_movil)
+export function nombreCasilla(h, f, ajustes = {}) {
+  if (!h.nombre?.includes('{horas}')) return h.nombre ?? '';
+  const lim = (ajustes.limites_movil || []).filter(l => l.desde <= f).sort((a, b) => a.desde < b.desde ? -1 : 1).pop();
+  return h.nombre.replace('{horas}', lim ? lim.horas : '?');
+}
+
+// Gimnasio: la rutina de un bloque (por su nombre en el título) y si un día tiene gimnasio
+const PALABRAS_GYM = ['gimnasio', 'gym', 'entreno'];
+export function rutinaDeBloque(b, rutinas = []) {
+  const t = sinTildes(b?.titulo || '');
+  return rutinas.find(r => r.nombre && t.includes(sinTildes(r.nombre))) ?? null;
+}
+export const esBloqueDeGym = (b, rutinas = []) => {
+  const t = sinTildes(b?.titulo || '');
+  return PALABRAS_GYM.some(p => t.includes(p)) || Boolean(rutinaDeBloque(b, rutinas));
+};
+export const hayGimnasio = (bloques = [], rutinas = []) => bloques.some(b => esBloqueDeGym(b, rutinas));

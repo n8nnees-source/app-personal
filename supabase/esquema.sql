@@ -154,18 +154,70 @@ create table public.rutinas (
   primary key (user_id, id)
 );
 
--- Entrenos hechos (desde Hevy). ejercicios: [{"nombre","series":[{"kg","reps"}]}]
+-- Entrenos: uno por sesión (fuente 'hevy' = importado, 'app' = apuntado en la pantalla Gimnasio)
 create table public.entrenos (
   user_id    uuid not null default auth.uid() references auth.users on delete cascade,
   id         text not null,
   fecha      date not null,
-  rutina     text not null default '',
-  ejercicios jsonb not null default '[]'::jsonb,
-  fuente     text not null default 'hevy',
+  rutina     text not null default '',   -- id de la rutina (empuje, tiron, pierna…)
+  inicio     timestamptz,
+  fin        timestamptz,
+  notas      text not null default '',
+  fuente     text not null default 'app',
   primary key (user_id, id)
 );
 create index entrenos_fecha on public.entrenos (user_id, fecha);
--- (RLS igual que el resto: ver el bloque do $$ … $$ de arriba, con 'rutinas' y 'entrenos')
+
+-- Ejercicios: paso de la rueda de kilos (2,5 o 1) y descanso por defecto
+create table public.ejercicios (
+  user_id      uuid not null default auth.uid() references auth.users on delete cascade,
+  id           text not null,
+  nombre       text not null,
+  paso_kg      numeric(5,2) not null default 2.5,
+  descanso_seg int not null default 120,
+  notas        text not null default '',
+  primary key (user_id, id)
+);
+
+-- Series: una fila por serie, se guarda al momento de marcarla
+create table public.series (
+  user_id   uuid not null default auth.uid() references auth.users on delete cascade,
+  id        text not null,
+  entreno   text not null,
+  ejercicio text not null,               -- nombre del ejercicio
+  orden     int not null default 0,      -- posición del ejercicio en el entreno
+  n         int not null default 0,      -- número de serie dentro del ejercicio
+  tipo      text not null default 'normal' check (tipo in ('calentamiento', 'normal', 'fallo')),
+  kg        numeric(6,2),
+  reps      int,
+  hecha     timestamptz not null default now(),
+  primary key (user_id, id),
+  foreign key (user_id, entreno) references public.entrenos (user_id, id) on delete cascade
+);
+create index series_ejercicio on public.series (user_id, ejercicio, hecha desc);
+create index series_entreno on public.series (user_id, entreno);
+
+-- Mejor serie de cada ejercicio y día (gráficas de Progreso), sin el límite de 1000 filas
+create view public.mejores_series with (security_invoker = true) as
+  select s.user_id, s.ejercicio, e.fecha,
+         max(s.kg * (1 + s.reps / 30.0))::numeric(7,2) as e1rm, max(s.kg) as kg_max
+  from public.series s join public.entrenos e on e.user_id = s.user_id and e.id = s.entreno
+  where s.tipo <> 'calentamiento' and s.kg > 0 and s.reps > 0
+  group by s.user_id, s.ejercicio, e.fecha;
+grant select on public.mejores_series to authenticated;
+
+-- Agua bebida por día (ml)
+create table public.agua (
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  fecha   date not null,
+  ml      int not null default 0 check (ml between 0 and 20000),
+  actualizado timestamptz not null default now(),
+  primary key (user_id, fecha)
+);
+-- public.sumar_agua(p_fecha date, p_ml int, p_meta int default null) returns json: security invoker;
+-- suma p_ml (puede ser negativo) y tacha la casilla ajustes.datos.agua.casilla (por defecto 'agua') al llegar a la meta
+-- (p_meta; si no, ajustes.datos.agua.meta; si no, 3500), o la destacha si baja de ella. Código en la migración «mejores_series_y_meta_agua».
+-- (RLS igual que el resto en rutinas, entrenos, ejercicios, series y agua)
 
 -- Salud (Zepp → Apple Health → atajo del iPhone). Una fila por día de la app.
 create table public.salud (

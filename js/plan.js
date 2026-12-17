@@ -85,6 +85,7 @@ function vistaEntreno(notas) {
           <span class="ej-s">${esc([e.series && e.reps ? `${e.series} × ${e.reps}` : e.series || e.reps || '', e.descanso].filter(Boolean).join(' · '))}</span>
           ${e.notas ? `<span class="ej-notas">${esc(e.notas)}</span>` : ''}
         </li>`).join('')}</ol>` : '<p class="vacio">Sin ejercicios.</p>'}
+      <div class="acciones"><button type="button" class="boton peq${r.id === hoyToca ? ' principal-b' : ''}" data-acc="gym" data-id="${esc(r.id)}">Empezar ${esc(r.nombre)}</button></div>
     </section>`).join('') || '<section class="tarjeta ap"><p class="vacio">Aún no hay rutinas. Pídele a Claude que pase tu rutina a Supabase o añade una.</p></section>'}
     ${notas.map(tarjetaSeccion).join('')}
   </div>
@@ -100,6 +101,7 @@ function alHacerClic(e) {
   if (acc === 'vista') { vista = el.dataset.v; localStorage.setItem(CLAVE_VISTA, vista); pintar(); }
   else if (acc === 'nueva-sec') formSeccion(null, el.dataset.tipo);
   else if (acc === 'editar-sec') formSeccion(secciones.find(s => s.id === id));
+  else if (acc === 'gym') window.dispatchEvent(new CustomEvent('ir-gimnasio', { detail: id }));
   else if (acc === 'nueva-rutina') formRutina(null);
   else if (acc === 'editar-rutina') formRutina(rutinas.find(r => r.id === id));
 }

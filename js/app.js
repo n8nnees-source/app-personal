@@ -6,6 +6,7 @@ import * as semana from './semana.js';
 import * as objetivos from './objetivos.js';
 import * as plan from './plan.js';
 import * as progreso from './progreso.js';
+import * as gimnasio from './gimnasio.js';
 import { MESES_CORTOS } from './fechas.js';
 
 // Cada pestaña y su módulo
@@ -16,6 +17,7 @@ const PESTANAS = {
   objetivos: { mod: objetivos },
   plan: { mod: plan },
   progreso: { mod: progreso },
+  gimnasio: { mod: gimnasio },   // no tiene botón en las pestañas: se entra desde Hoy o Plan
 };
 const montadas = new Set();
 const $ = sel => document.querySelector(sel);
@@ -73,11 +75,16 @@ async function irA(nombre) {
   for (const sec of document.querySelectorAll('main > section')) sec.hidden = sec.id !== 'p-' + nombre;
   if (location.hash !== '#' + nombre) history.replaceState(null, '', '#' + nombre);
   window.scrollTo(0, 0);
+  document.body.classList.toggle('modo-gym', nombre === 'gimnasio');   // el gimnasio va a pantalla completa (sin pestañas abajo)
   const sec = document.getElementById('p-' + nombre), { mod } = PESTANAS[nombre];
   if (montadas.has(nombre)) { await mod.refrescar(); return; }
   montadas.add(nombre);
   await mod.montar(sec);
 }
+
+// Desde Hoy o Plan: abrir el gimnasio (proponiendo una rutina) · desde el gimnasio: volver a otra pestaña
+window.addEventListener('ir-gimnasio', e => { gimnasio.sugerir(e.detail); irA('gimnasio'); });
+window.addEventListener('ir-pestana', e => irA(e.detail));
 
 // Desde otra pestaña (Semana): abrir Hoy en un día concreto
 window.addEventListener('ir-dia', async e => {

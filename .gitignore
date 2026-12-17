@@ -6,3 +6,7 @@ semillas/
 # Archivos del sistema
 Thumbs.db
 .DS_Store
+
+# Historial de Hevy: datos personales, nunca al repositorio
+workout_data.csv
+*.csv

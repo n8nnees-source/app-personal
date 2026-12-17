@@ -102,7 +102,13 @@ Tabla `plan_secciones` (clave `user_id` + `id`): `tipo` (`dieta` sale en Plan �
 (texto; las líneas que empiezan por «- » salen como lista), `orden`.
 Tabla `rutinas` (clave `user_id` + `id`): `nombre` (si sale en el título de un bloque de hoy, Plan marca «Hoy toca»), `notas`, `orden`,
 `ejercicios` `[{"nombre":"…","series":4,"reps":"6-8","descanso":"2 min","notas":null}]`.
-Tabla `entrenos` (clave `user_id` + `id`, para Hevy): `fecha`, `rutina`, `ejercicios` `[{"nombre":"…","series":[{"kg":60,"reps":8}]}]`.
+Tabla `entrenos` (clave `user_id` + `id`): `fecha`, `rutina` (id de la rutina), `inicio`, `fin`, `fuente` (`hevy` importado | `app`).
+Tabla `series` (clave `user_id` + `id`): `entreno`, `ejercicio` (nombre), `orden`, `n`, `tipo` (`calentamiento` | `normal` | `fallo`), `kg` (null = sin peso), `reps`, `hecha`.
+Tabla `ejercicios` (clave `user_id` + `id`): `nombre`, `paso_kg` (paso de la rueda: 2,5 o 1), `descanso_seg`. Vista `mejores_series` (mejor serie por ejercicio y día) para Progreso.
+Pantalla Gimnasio (`js/gimnasio.js`, `#gimnasio`, sin botón en las pestañas): se entra desde Hoy (bloque de gimnasio) o Plan. Cada serie se guarda al marcarla;
+el entreno a medias se recuerda en el dispositivo. Descanso: el `descanso` de la rutina si lo tiene, si no `ejercicios.descanso_seg` (calentamiento, máx. 60 s).
+Tabla `agua` (clave `user_id` + `fecha`): `ml`. Se suma con `sumar_agua(p_fecha, p_ml, p_meta)`, que tacha la casilla del agua al llegar a la meta:
+3,5 L, o 4 L si el día tiene un bloque de gimnasio (título con gimnasio/gym/entreno o el nombre de una rutina). Se cambian con `ajustes.datos.agua` (`meta`, `meta_gimnasio`, `casilla`).
 Tabla `pesos` (clave `user_id` + `fecha`): `kg` (30–250).
 Tabla `salud` (clave `user_id` + `fecha`): `horas_sueno`, `profundo`, `ligero`, `rem` (horas), `pasos`, `pulso_reposo`. La escribe el atajo del iPhone
 con la función `guardar_salud(p_token, p_datos)` (clave en `privado.salud_tokens`, solo su huella). Hoy enseña «Día ligero» (< 6 h),

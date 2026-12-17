@@ -11,7 +11,7 @@ const sb = configurado ? createClient(SUPABASE_URL, SUPABASE_CLAVE) : null;
 const CLAVES = {
   plantillas: ['dia_semana'], dias: ['fecha'], semanas: ['lunes'], habitos: ['id'], habitos_dia: ['fecha'],
   objetivos: ['id'], pesos: ['fecha'], plan_secciones: ['id'], llamadas: ['id'], eventos: ['id'], rezos: ['fecha'], ajustes: [],
-  rutinas: ['id'], entrenos: ['id'], salud: ['fecha'],
+  rutinas: ['id'], entrenos: ['id'], salud: ['fecha'], ejercicios: ['id'], series: ['id'], agua: ['fecha'],
 };
 
 let uid = null;
@@ -66,6 +66,11 @@ function conCola(tabla, filas) {
     if (x.op === 'hecho') {   // un solo tick pendiente: se aplica sobre el día que venga
       const d = res.find(f => f.fecha === x.fila.fecha);
       if (d) { d.hechos = { ...(d.hechos || {}) }; if (x.fila.valor == null) delete d.hechos[x.fila.id]; else d.hechos[x.fila.id] = x.fila.valor; }
+      continue;
+    }
+    if (x.op === 'agua') {   // un vaso pendiente: se suma a lo que venga de ese día
+      const d = res.find(f => f.fecha === x.fila.fecha);
+      if (d) d.ml = Math.max(0, Number(d.ml || 0) + x.fila.ml); else res.push({ fecha: x.fila.fecha, ml: Math.max(0, x.fila.ml) });
       continue;
     }
     const i = res.findIndex(f => idFila(tabla, f) === x.k);
@@ -147,6 +152,15 @@ export function marcarHecho(fecha, id, valor) {
   programarEnvio();
 }
 
+// Suma (o resta) agua al día. Cada vaso es una operación aparte en la cola (no se juntan) y en Supabase
+// se suma sobre lo que haya, así dos dispositivos no se pisan. meta: ml para tachar la casilla ese día.
+export function sumarAgua(fecha, ml, meta) {
+  const c = cola();
+  c.push({ k: `agua|${fecha}|${Date.now()}|${Math.random().toString(36).slice(2, 6)}`, tabla: 'agua', op: 'agua', fila: { fecha, ml, meta } });
+  escribirLocal('cola', c);
+  programarEnvio(150);
+}
+
 export function borrar(tabla, fila) {
   const c = cola().filter(x => x.k !== idFila(tabla, fila));
   c.push({ k: idFila(tabla, fila), tabla, op: 'borrar', fila: { ...fila } });
@@ -191,6 +205,8 @@ export async function enviarCola() {
         let q = sb.from(x.tabla).update(cambios).eq('user_id', uid);
         for (const col of CLAVES[x.tabla]) q = q.eq(col, x.fila[col]);
         r = await q;
+      } else if (x.op === 'agua') {
+        r = await sb.rpc('sumar_agua', { p_fecha: x.fila.fecha, p_ml: x.fila.ml, p_meta: x.fila.meta ?? null });
       } else if (x.op === 'hecho') {
         r = await sb.rpc('poner_hecho', { p_fecha: x.fila.fecha, p_id: x.fila.id, p_valor: x.fila.valor });
       } else {

@@ -1,14 +1,14 @@
 // Pestaña «Progreso»: peso con su media semanal (tabla pesos), sueño (tabla salud), rachas de las casillas (habitos_dia)
-// y una gráfica por ejercicio (tabla entrenos, que se rellenará desde Hevy). Ningún dato personal aquí.
+// y una gráfica por ejercicio (vista mejores_series: la mejor serie de cada día). Ningún dato personal aquí.
 import { leer, guardar } from './datos.js';
 import { hoyISO, sumarDias, lunesDe, deISO, MESES_CORTOS } from './fechas.js';
 import { esc, num, abrirFormulario, cabeceraGrande } from './ui.js';
-import { paraGanar } from './resumen.js';
+import { paraGanar, nombreCasilla } from './resumen.js';
 import { hueco, limpiar, dibujar } from './grafica.js';
 import { entrada, ajustarTitulo } from './movimiento.js';
 
 const SEMANAS = 16;   // la gráfica de peso enseña las últimas 16 semanas
-let raiz = null, pesos = [], habitos = [], marcas = {}, entrenos = [], ejercicio = null, salud = [];
+let raiz = null, pesos = [], habitos = [], marcas = {}, mejores = [], ejercicio = null, salud = [], ajustes = {};
 
 export async function montar(el) {
   raiz = el;
@@ -22,17 +22,19 @@ export async function montar(el) {
 export async function refrescar() {
   if (!raiz) return;
   const hoy = hoyISO();
-  const [ps, hab, hd, ents, sal] = await Promise.all([
+  const [ps, hab, hd, mej, sal, aj] = await Promise.all([
     leer('pesos', { orden: 'fecha' }),
     leer('habitos', { orden: 'orden' }),
     leer('habitos_dia', { filtro: q => q.gte('fecha', sumarDias(hoy, -400)), cache: 'habitos_dia' }),
-    leer('entrenos', { orden: 'fecha' }),
+    leer('mejores_series', { filtro: q => q.gte('fecha', sumarDias(hoy, -400)), orden: 'fecha' }),
     leer('salud', { filtro: q => q.gte('fecha', sumarDias(hoy, -29)), cache: 'salud:30' }),
+    leer('ajustes'),
   ]);
   pesos = ps.map(p => ({ fecha: p.fecha, kg: Number(p.kg) })).sort((a, b) => a.fecha < b.fecha ? -1 : 1);
   habitos = hab.filter(h => h.activo !== false);
   marcas = Object.fromEntries(hd.map(f => [f.fecha, f.marcadas || {}]));
-  entrenos = ents;
+  mejores = mej;
+  ajustes = aj[0]?.datos ?? {};
   salud = sal.filter(s => s.horas_sueno != null).sort((a, b) => a.fecha < b.fecha ? -1 : 1);
   pintar();
 }
@@ -118,7 +120,7 @@ function tarjetaRachas() {
     </div>
     <ul class="areas-barras">${habitos.map(h => {
       const n = ult30.filter(f => marcas[f]?.[h.id] === true).length, rh = rachaDe(f => marcas[f]?.[h.id] === true);
-      return `<li><span>${esc(h.nombre.replace('{horas}', '…'))}</span><div class="barra" aria-hidden="true"><i style="--p:${(n / 30).toFixed(3)}"></i></div><span class="etiqueta">${n}/30${rh > 1 ? ` · racha ${rh}` : ''}</span></li>`;
+      return `<li><span>${esc(nombreCasilla(h, hoyISO(), ajustes))}</span><div class="barra" aria-hidden="true"><i style="--p:${(n / 30).toFixed(3)}"></i></div><span class="etiqueta">${n}/30${rh > 1 ? ` · racha ${rh}` : ''}</span></li>`;
     }).join('')}</ul>
   </section>`;
 }
@@ -126,18 +128,17 @@ function tarjetaRachas() {
 // ----- Ejercicios (entrenos de Hevy): la mejor serie de cada día, como 1RM estimado (kg × (1 + reps / 30)) -----
 function tarjetaEjercicios() {
   const porEj = new Map();
-  for (const en of entrenos) for (const ej of (Array.isArray(en.ejercicios) ? en.ejercicios : [])) {
-    const mejor = Math.max(0, ...(ej.series || []).map(s => Number(s.kg || 0) * (1 + Number(s.reps || 0) / 30)));
-    if (!mejor) continue;
-    const l = porEj.get(ej.nombre) || [];
-    const mismo = l.find(p => p.x === en.fecha);
-    if (mismo) mismo.y = Math.max(mismo.y, mejor); else l.push({ x: en.fecha, y: mejor });
-    porEj.set(ej.nombre, l);
+  for (const m of mejores) {
+    const l = porEj.get(m.ejercicio) || [];
+    l.push({ x: m.fecha, y: Number(m.e1rm), texto: `${fechaCorta(m.fecha)}: hasta ${num(m.kg_max, 2)} kg` });
+    porEj.set(m.ejercicio, l);
   }
+  // Por defecto, el ejercicio con más días apuntados
+  const masDias = [...porEj].sort((a, b) => b[1].length - a[1].length)[0]?.[0];
   const nombres = [...porEj.keys()].sort((a, b) => a.localeCompare(b, 'es'));
   if (!nombres.length) return `<section class="tarjeta ap"><div class="tarjeta-cab"><h2>Ejercicios</h2></div>
-    <p class="vacio">Aquí saldrá una gráfica por ejercicio cuando metamos tus entrenos de Hevy (tabla entrenos).</p></section>`;
-  if (!porEj.has(ejercicio)) ejercicio = nombres[0];
+    <p class="vacio">Aquí saldrá una gráfica por ejercicio cuando apuntes entrenos en el gimnasio.</p></section>`;
+  if (!porEj.has(ejercicio)) ejercicio = masDias;
   const datos = porEj.get(ejercicio);
   return `<section class="tarjeta ap">
     <div class="tarjeta-cab"><h2>Ejercicios</h2>
