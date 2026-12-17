@@ -106,7 +106,8 @@ Tabla `entrenos` (clave `user_id` + `id`): `fecha`, `rutina` (id de la rutina), 
 Tabla `series` (clave `user_id` + `id`): `entreno`, `ejercicio` (nombre), `orden`, `n`, `tipo` (`calentamiento` | `normal` | `fallo`), `kg` (null = sin peso), `reps`, `hecha`.
 Tabla `ejercicios` (clave `user_id` + `id`): `nombre`, `paso_kg` (paso de la rueda: 2,5 o 1), `descanso_seg`. Vista `mejores_series` (mejor serie por ejercicio y día) para Progreso.
 Pantalla Gimnasio (`js/gimnasio.js`, `#gimnasio`, sin botón en las pestañas): se entra desde Hoy (bloque de gimnasio) o Plan. Cada serie se guarda al marcarla;
-el entreno a medias se recuerda en el dispositivo. Descanso: el `descanso` de la rutina si lo tiene, si no `ejercicios.descanso_seg` (calentamiento, máx. 60 s).
+el entreno a medias se recuerda en el dispositivo. «Salir» pregunta Pausar / Terminar y guardar / Descartar (borra el entreno en Supabase
+y quita de la cola sus series pendientes; si aun así llega una serie de un entreno que ya no existe, error 23503, la cola la descarta sin avisar). Descanso: el `descanso` de la rutina si lo tiene, si no `ejercicios.descanso_seg` (calentamiento, máx. 60 s).
 Tabla `agua` (clave `user_id` + `fecha`): `ml`. Se suma con `sumar_agua(p_fecha, p_ml, p_meta)`, que tacha la casilla del agua al llegar a la meta:
 3,5 L, o 4 L si el día tiene un bloque de gimnasio (título con gimnasio/gym/entreno o el nombre de una rutina). Se cambian con `ajustes.datos.agua` (`meta`, `meta_gimnasio`, `casilla`).
 Tabla `pesos` (clave `user_id` + `fecha`): `kg` (30–250).
@@ -121,6 +122,10 @@ Se publica con el conector (deploy_edge_function), no hay CLI de Supabase en est
 
 Añadir un bloque al final: `update dias set bloques = bloques || '[{…}]'::jsonb, actualizado = now() where user_id = '<uid>' and fecha = '…';`
 No borres bloques marcados como hechos (`hechos`) sin avisar al usuario.
+
+## Prototipo de estilo
+`prototipo.html` (aparte, no enlazado desde la app): estilo nuevo en prueba (negro, Archivo ancha y gruesa, Inter Tight, cereza solo en detalles).
+Lee datos reales con la sesión pero NO escribe en Supabase (lo marcado vive en `localStorage`, claves `proto:`). La ciudad de la cabecera: `ajustes.datos.ciudad`.
 
 ## Fases
 1. Inicio de sesión + Hoy, publicada · 2. Semana y Plan · 3. Objetivos y Progreso · 4. Migrar datos de las páginas viejas de Claude.

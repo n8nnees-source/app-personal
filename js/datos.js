@@ -161,6 +161,11 @@ export function sumarAgua(fecha, ml, meta) {
   programarEnvio(150);
 }
 
+// Quita de la cola lo pendiente que cumpla la condición (p. ej. las series de un entreno que se descarta)
+export function quitarDeCola(cumple) {
+  escribirLocal('cola', cola().filter(x => !cumple(x)));
+}
+
 export function borrar(tabla, fila) {
   const c = cola().filter(x => x.k !== idFila(tabla, fila));
   c.push({ k: idFila(tabla, fila), tabla, op: 'borrar', fila: { ...fila } });
@@ -214,6 +219,9 @@ export async function enviarCola() {
         for (const col of CLAVES[x.tabla]) q = q.eq(col, x.fila[col]);
         r = await q;
       }
+      // Una serie de un entreno que ya no existe (se descartó, quizá en otro dispositivo): no hay nada que guardar
+      const huerfana = r.error?.code === '23503' && x.tabla === 'series';
+      if (huerfana) { console.info('Descartado: su entreno ya no existe', x); r = { error: null }; }
       const errorDefinitivo = r.error && r.status >= 400 && r.status < 500 && r.status !== 401;
       if (r.error && !errorDefinitivo) throw r.error; // red o sesión: se reintenta más tarde
       if (errorDefinitivo) { console.error('Cambio rechazado por Supabase:', x, r.error); ponerEstado('error'); }

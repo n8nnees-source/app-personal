@@ -4,9 +4,9 @@
 // - Peso y repeticiones con ruedas; salen los de la última vez. Cada serie se guarda al momento (tabla series).
 // - Al marcar una serie empieza la cuenta atrás del descanso. Al acabar, un resumen frente a la última vez.
 // El entreno en curso se recuerda en el dispositivo: si se cierra la app, se sigue donde estabas.
-import { leer, guardar, borrar, actualizar } from './datos.js';
+import { leer, guardar, borrar, actualizar, quitarDeCola } from './datos.js';
 import { hoyISO, deISO, DIAS, MESES_CORTOS, sumarDias } from './fechas.js';
-import { esc, num, abrirFormulario, cabeceraGrande, flechaSVG, FLECHA_IZQ, FLECHA_DER } from './ui.js';
+import { esc, num, abrirFormulario, elegir, cabeceraGrande, flechaSVG, FLECHA_IZQ, FLECHA_DER } from './ui.js';
 import { entrada } from './movimiento.js';
 
 const CLAVE_SESION = 'app:gimnasio';            // entreno en curso
@@ -167,7 +167,7 @@ function pantallaEntreno() {
   const cuenta = descanso ? (descanso.fin - Date.now()) / 1000 : 0;
   return `<div class="gym gym-entreno">
     <header class="gym-cab">
-      <button type="button" class="enlace" data-acc="salir">Salir</button>
+      <button type="button" class="enlace" data-acc="salir-entreno">Salir</button>
       <p class="etiqueta"><span class="cereza">●</span> ${esc(ses.nombre)} · <span id="gym-tiempo">${duracion(Date.now() - new Date(ses.inicio))}</span></p>
       <button type="button" class="enlace" data-acc="terminar">Terminar</button>
     </header>
@@ -408,17 +408,45 @@ function otroEjercicio() {
   });
 }
 
-function terminar() {
+// «Salir» en pleno entreno: dejarlo a medias, terminarlo o tirarlo
+async function salirDelEntreno() {
+  const n = hechas.length;
+  const v = await elegir({
+    titulo: `Salir de ${ses.nombre}`,
+    texto: `Llevas ${n} ${n === 1 ? 'serie apuntada' : 'series apuntadas'} y ${duracion(Date.now() - new Date(ses.inicio))}.`,
+    opciones: [
+      { valor: 'pausar', texto: 'Pausar', detalle: 'Sales y lo sigues luego desde Hoy' },
+      { valor: 'terminar', texto: 'Terminar y guardar', detalle: 'Ves el resumen frente a la última vez', clase: 'main' },
+      { valor: 'descartar', texto: 'Descartar', detalle: 'Se borra el entreno y sus series', clase: 'peligro' },
+    ],
+  });
+  if (v === 'pausar') { mantenerPantalla(false); window.dispatchEvent(new CustomEvent('ir-pestana', { detail: 'hoy' })); }
+  else if (v === 'terminar') terminar(true);
+  else if (v === 'descartar') descartar();
+}
+
+// Borra el entreno aquí y en Supabase (sus series se borran con él). Lo pendiente de enviar de este entreno se quita de la cola.
+function descartar(preguntar = true) {
+  const n = hechas.length;
+  if (preguntar && !confirm(`¿Descartar ${ses.nombre}?${n ? ` Se borrarán sus ${n} ${n === 1 ? 'serie' : 'series'}, también en Supabase.` : ''} No se puede deshacer.`)) return;
+  const id = ses.id;
+  quitarDeCola(x => (x.tabla === 'series' && x.fila.entreno === id) || (x.tabla === 'entrenos' && x.fila.id === id && x.op !== 'borrar'));
+  borrar('entrenos', { id });
+  historial = historial.filter(s => s.entreno !== id);
+  hechas = [];
+  cerrarSesion();
+  vista = 'elegir';
+  pintar();
+}
+
+function terminar(yaElegido = false) {
   const nTrabajo = hechas.filter(deTrabajo).length;
   if (!hechas.length) {
     if (!confirm('No has apuntado ninguna serie. ¿Descartar este entreno?')) return;
-    borrar('entrenos', { id: ses.id });
-    cerrarSesion();
-    vista = 'elegir';
-    pintar();
+    descartar(false);
     return;
   }
-  if (!confirm(`¿Terminar ${ses.nombre}? Llevas ${nTrabajo} ${nTrabajo === 1 ? 'serie' : 'series'}.`)) return;
+  if (!yaElegido && !confirm(`¿Terminar ${ses.nombre}? Llevas ${nTrabajo} ${nTrabajo === 1 ? 'serie' : 'series'}.`)) return;
   const fin = new Date().toISOString();
   actualizar('entrenos', { id: ses.id, fin });
   resumen = calcularResumen(Date.parse(fin) - Date.parse(ses.inicio));
@@ -471,6 +499,7 @@ function alHacerClic(e) {
     case 'ej': cambiarEjercicio(Number(el.dataset.d)); break;
     case 'lista': listaEjercicios(); break;
     case 'terminar': terminar(); break;
+    case 'salir-entreno': salirDelEntreno(); break;
     case 'tipo': valores.tipo = el.dataset.v; pintar(); break;
     case 'rueda-v': el.closest('.rueda').scrollTo({ top: [...el.parentNode.children].indexOf(el) * ALTO, behavior: 'smooth' }); break;
     case 'descanso': {

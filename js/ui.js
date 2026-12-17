@@ -66,6 +66,22 @@ export function abrirFormulario({ titulo, campos, alGuardar, alBorrar }) {
   dlg.showModal();
 }
 
+// Ventana con varias opciones en botones grandes. Devuelve el valor elegido, o null si se cierra.
+// opciones: [{ valor, texto, detalle?, clase? }] (clase: 'main' para la principal, 'peligro' para borrar)
+export function elegir({ titulo, texto = '', opciones }) {
+  const dlg = document.getElementById('dlg');
+  dlg.innerHTML = `<form class="form elegir" method="dialog">
+    <h2>${esc(titulo)}</h2>${texto ? `<p class="etiqueta">${esc(texto)}</p>` : ''}
+    <div class="elegir-ops">${opciones.map(o => `<button type="submit" class="btn ${o.clase || ''}" value="${esc(o.valor)}">
+      <span>${esc(o.texto)}</span>${o.detalle ? `<small>${esc(o.detalle)}</small>` : ''}</button>`).join('')}
+      <button type="submit" class="btn enlace-btn" value="">Cancelar</button></div></form>`;
+  return new Promise(ok => {
+    dlg.addEventListener('close', () => ok(dlg.returnValue || null), { once: true });
+    dlg.returnValue = '';
+    dlg.showModal();
+  });
+}
+
 // Cabecera grande de una pestaña (como la del Calendario): estado pequeño arriba, título con punto cereza y línea.
 // estado y derecha ya vienen en HTML (escapados por quien llama).
 export function cabeceraGrande(titulo, estado, derecha = '') {
