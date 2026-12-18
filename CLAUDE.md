@@ -135,18 +135,9 @@ Pasos: tira con barra bajo la fecha de Hoy (`pasosDia`; si hoy no hay o son 0, l
 Dos cifras distintas en `ajustes.datos.salud`: `meta_pasos` (10.000) es la que se enseña (`metaPasos(ajustes)` en `resumen.js`);
 `tachar_pasos` (9.000) es solo el umbral con el que `guardar_salud` tacha la casilla. No las mezcles. Una cifra `data-contar` con separador de miles lleva además `data-miles`.
 
-«Habla con tu app» (Hoy, sustituye a «Cambio de planes»; la función vieja `cambio-de-planes` ya no se usa): chat con la Edge Function
-`supabase/functions/asistente` (verify_jwt, lee y escribe con la sesión). Claude `claude-haiku-5-5`, sin pensar, máx. 1500 tokens por respuesta,
-6 llamadas a herramientas por mensaje y solo los últimos 10 mensajes. Contesta siempre en inglés, pero los datos que crea (títulos, comidas) van en español. Conversación en la tabla `chat_mensajes` (`conversacion`, `rol` usuario|asistente,
-`texto`, `entrada`/`salida` = tokens para el gasto del mes, `propuesta` jsonb, `estado` pendiente|aplicada|cancelada|fallida); «Nueva conversación» = otro id.
-La app manda la hora actual, hoy y el día que se está viendo. Nada se guarda sin «Aplicar»: lo que Claude cambia se simula y queda como propuesta
-(resumen legible + pasos); `{aplicar: id}` repite los pasos sobre los datos de ese momento y `{cancelar: id}` la descarta. Tras aplicar, Hoy se relee.
-Reglas del servidor (`reglas.ts`, probadas fuera con Node): lo tachado no se cambia ni se destacha; rezos a su hora; comidas con cantidades, kcal y proteína;
-una comida se cambia entera (título y detalles del bloque + su entrada de «Comidas de hoy», emparejadas por la hora, ±45 min);
-si un bloque se mueve, los siguientes que se pisen se empujan detrás (lo tachado y los rezos no se mueven, y la comida va con su bloque).
-Las reglas personales (dieta…) están en `ajustes.datos.asistente.reglas`, nunca en el código.
-La clave es el secreto `ANTHROPIC_API_KEY` de Supabase (nunca en la página); si falta, el chat lo dice. Secreto opcional `DUENO_ID` (uid permitido).
-Se publica con el conector (deploy_edge_function), no hay CLI de Supabase en este equipo.
+Botón «Talk to Claude» (Hoy, `botonClaude` en `hoy.js`): enlace fijo a https://claude.ai/new en pestaña nueva (en el iPhone abre la app de Claude).
+La app no usa la API de Claude. La función antigua `asistente` está archivada en `archivo/asistente/` (NO desplegarla); en Supabase queda, si acaso,
+una versión vacía que solo contesta 410 (el conector no puede borrar funciones ni secretos: se hace en el panel). `cambio-de-planes`, también sin usar, sí lleva código de Claude. La tabla `chat_mensajes` se conserva con sus datos, pero la app ya no la lee ni la escribe.
 
 Añadir un bloque al final: `update dias set bloques = bloques || '[{…}]'::jsonb, actualizado = now() where user_id = '<uid>' and fecha = '…';`
 No borres bloques marcados como hechos (`hechos`) sin avisar al usuario.

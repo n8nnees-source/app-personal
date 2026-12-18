@@ -1,7 +1,7 @@
 // Pestaña «Hoy» (diseño «V2 · fusión mejorada»): tu día a la izquierda, lo de ahora en grande en el centro
 // con 4 cifras, las 3 de hoy, progreso de la semana, casillas, comidas y llamadas.
 // Ningún texto personal aquí: todo sale de la base de datos.
-import { leer, guardar, borrar, crear, marcarHecho, llamarFuncion, sumarAgua } from './datos.js';
+import { leer, guardar, borrar, crear, marcarHecho, sumarAgua } from './datos.js';
 import { hoyISO, sumarDias, diaSemana, lunesDe, minutos, minutosAhora, deISO, MESES, MESES_CORTOS, DIAS, DIAS_PLURAL } from './fechas.js';
 import { esc, nuevoId, num, abrirFormulario } from './ui.js';
 import { entrada, entradaCentro, ajustarTitulo, sinMovimiento } from './movimiento.js';
@@ -34,9 +34,6 @@ let existe = false;             // si el día que se ve ya tiene su fila en Supa
 let fecha, dia, foco = '', habitos = [], marcas = {}, llamadas = [], ajustes = {};
 let salud = null, saludAyer = null;   // saludAyer solo se lee en hoy: sus pasos salen mientras hoy aún no tiene
 let agua = 0, rutinas = [];      // ml bebidos el día que se ve · rutinas del gimnasio (para saber si hay gimnasio)
-// «Habla con tu app»: lo escrito sobrevive a los repintados; la conversación vive en la tabla chat_mensajes
-let textoChat = '';
-const chat = { conv: null, mensajes: [], pensando: false, gasto: null, cargado: false };
 let siguiente = null;            // el día después del que se ve: { fecha, plan, eventos } para la tarjeta «Mañana»
 let verCasillasDe = 0;          // 0 = hoy, 1 = ayer
 let editandoCasillas = false;
@@ -49,11 +46,6 @@ const abiertos = new Set();     // <details> abiertos (para no cerrarlos al repi
 export async function montar(el) {
   raiz = el;
   raiz.addEventListener('click', alHacerClic);
-  raiz.addEventListener('input', e => { if (e.target.name === 'chat') textoChat = e.target.value; });
-  raiz.addEventListener('submit', e => { if (e.target.dataset.form === 'chat') { e.preventDefault(); enviarChat(); } });
-  raiz.addEventListener('keydown', e => {   // Intro envía; Mayús + Intro, salto de línea
-    if (e.target.name === 'chat' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); enviarChat(); }
-  });
   raiz.addEventListener('toggle', e => {   // «toggle» no sube por el documento: se escucha en captura
     const k = e.target.dataset?.det;
     if (k) e.target.open ? abiertos.add(k) : abiertos.delete(k);
@@ -63,7 +55,6 @@ export async function montar(el) {
   setInterval(() => { if (document.visibilityState === 'visible' && !raiz.hidden) refrescar(); }, RECARGA);
   await refrescar();
   entrada(raiz);
-  cargarChat();
 }
 
 // Ver un día concreto (desde la pestaña Semana): Hoy se abre en ese día
@@ -298,13 +289,11 @@ function pintar() {
   idxPintado = indiceAhora();
   const v = vistaCentro();
   vistaPintada = claveVista(v);
-  // Si estás escribiendo en el chat, repintar no te quita el cursor
-  const escribiendo = document.activeElement?.name === 'chat' ? document.activeElement.selectionStart : null;
   raiz.innerHTML = `${navDia()}<div class="hoy">
     ${tuDia(desp === 0 ? infoAhora() : null)}
     <div class="principal">
       ${centro(v)}
-      ${tarjetaChat()}
+      ${botonClaude()}
       ${tarjetaManana()}
       <div class="dos">${tarjetaTres()}${tarjetaSemana()}</div>
       ${tarjetaAgua()}
@@ -314,10 +303,6 @@ function pintar() {
   </div>`;
   recienMarcada = null;
   ajustarTitulo(raiz);
-  if (escribiendo != null) { const t = raiz.querySelector('textarea[name=chat]'); t?.focus(); t?.setSelectionRange(escribiendo, escribiendo); }
-  const lista = raiz.querySelector('.chat-lista');
-  if (lista) lista.scrollTop = lista.scrollHeight;   // el chat siempre enseña lo último
-  for (const m of chat.mensajes) m.recien = false;
 }
 
 // ----- ‹ jueves 17 de diciembre › para cambiar de día -----
@@ -503,105 +488,8 @@ function tarjetaManana() {
   </section>`;
 }
 
-// ----- Habla con tu app: chat con Claude que lee y cambia la app (función de Supabase «asistente») -----
-// Precio de Haiku 5.5 (dólares por millón de tokens) para el gasto aproximado del mes
-const PRECIO = { entrada: 0.10, salida: 0.50 };
-const gastoDe = filas => filas.reduce((s, f) => s + ((f.entrada || 0) * PRECIO.entrada + (f.salida || 0) * PRECIO.salida) / 1e6, 0);
-function nuevaConv() {
-  const id = crypto.randomUUID();
-  localStorage.setItem('chat:conv', JSON.stringify({ id, creada: Date.now() }));
-  return id;
-}
-
-// La conversación que toca: la del último mensaje, salvo que en este móvil se haya empezado una nueva después
-async function cargarChat() {
-  const [ult, mes] = await Promise.all([
-    leer('chat_mensajes', { filtro: q => q.order('id', { ascending: false }).limit(1), cache: 'chat:ultimo' }),
-    leer('chat_mensajes', { filtro: q => q.gte('creado', hoyISO().slice(0, 7) + '-01'), cache: 'chat:mes' }),
-  ]);
-  let local = null;
-  try { local = JSON.parse(localStorage.getItem('chat:conv')); } catch { /* nada guardado */ }
-  const u = ult[0];
-  chat.conv = local?.id && (!u || local.creada > Date.parse(u.creado)) ? local.id : (u?.conversacion ?? nuevaConv());
-  const filas = u || local?.id ? await leer('chat_mensajes', {
-    filtro: q => q.eq('conversacion', chat.conv).order('id', { ascending: false }).limit(40), cache: 'chat:conv',
-  }) : [];
-  if (!chat.pensando) chat.mensajes = filas.slice().reverse().map(f => ({ id: f.id, rol: f.rol, texto: f.texto, propuesta: f.propuesta, estado: f.estado }));
-  chat.gasto = gastoDe(mes);
-  chat.cargado = true;
-  if (raiz && !saliendo) pintar();
-}
-
-function tarjetaChat() {
-  const msgs = chat.mensajes.map(m => `<li class="chat-m ${m.rol === 'usuario' ? 'yo' : 'app'}${m.error ? ' error' : ''}${m.recien ? ' recien' : ''}">
-      <p>${esc(m.texto)}</p>${propuestaHTML(m)}${m.hecho?.length ? `<small class="chat-hecho">${m.hecho.map(h => '✓ ' + esc(h)).join('<br>')}</small>` : ''}</li>`).join('');
-  return `<section class="tarjeta ap chat" aria-label="Talk to your app">
-    <div class="tarjeta-cab"><h2>Talk to your app</h2>
-      ${chat.mensajes.length ? '<button type="button" class="enlace" data-acc="chat-nueva">New conversation</button>' : ''}</div>
-    ${chat.mensajes.length || chat.pensando ? `<ol class="chat-lista" aria-live="polite">${msgs}
-      ${chat.pensando ? '<li class="chat-m app pensando"><p>Thinking…</p></li>' : ''}</ol>`
-      : '<p class="etiqueta chat-vacio">Ask for anything: "I ate a 4-egg omelette", "move the gym to 21:00", "add a networking exam on Tuesday at 9:00", "what\'s next?"</p>'}
-    <form class="chat-form" data-form="chat">
-      <label class="campo"><textarea name="chat" aria-label="Message for your app" rows="2" maxlength="2000"
-        placeholder="I ate a 4-egg omelette…" ${chat.pensando ? 'disabled' : ''}>${esc(textoChat)}</textarea></label>
-      <button type="submit" class="boton peq" ${chat.pensando ? 'disabled' : ''}>Send</button>
-    </form>
-    <p class="etiqueta chat-gasto">${chat.gasto == null ? '' : `This month's spend ≈ $${num(chat.gasto, 3)} · `}Claude Haiku 5.5</p>
-  </section>`;
-}
-
-// Los cambios que propone Claude: nada se guarda hasta pulsar Aplicar
-function propuestaHTML(m) {
-  const lineas = m.propuesta?.resumen;
-  if (!lineas?.length) return '';
-  const pend = m.estado === 'pendiente', ocupado = m.aplicando || chat.pensando;
-  const pie = pend
-    ? `<div class="chat-acc"><button type="button" class="boton peq principal-b" data-acc="chat-aplicar" data-id="${m.id}" ${ocupado ? 'disabled' : ''}>${m.aplicando ? 'Applying…' : 'Apply'}</button>
-        <button type="button" class="boton peq" data-acc="chat-cancelar" data-id="${m.id}" ${ocupado ? 'disabled' : ''}>Cancel</button></div>`
-    : `<small class="chat-estado ${m.estado || ''}">${{ aplicada: '✓ Applied', cancelada: 'Cancelled: nothing was saved', fallida: 'Could not apply' }[m.estado] || ''}</small>`;
-  return `<ul class="chat-prop${pend ? '' : ' cerrada'}">${lineas.map(l => `<li>${esc(l)}</li>`).join('')}</ul>${pie}`;
-}
-
-async function resolverPropuesta(id, aplicar) {
-  const m = chat.mensajes.find(x => String(x.id) === String(id));
-  if (!m || m.estado !== 'pendiente' || m.aplicando) return;
-  m.aplicando = true; pintar();
-  const r = await llamarFuncion('asistente', aplicar ? { aplicar: m.id } : { cancelar: m.id });
-  m.aplicando = false;
-  if (r?.estado) m.estado = r.estado;
-  else if (r?.error === 'ya_resuelta') m.estado = 'aplicada';
-  if (r?.hecho?.length) m.hecho = r.hecho;
-  if (r && !r.ok && r.mensaje) chat.mensajes.push({ rol: 'asistente', texto: r.mensaje, error: true, recien: true });
-  // Refrescar en pantalla lo que haya cambiado, sin recargar la página
-  if (aplicar && r?.tocado?.length) {
-    if (r.tocado.some(t => /^(entrenos|series|rutinas)/.test(t))) window.dispatchEvent(new CustomEvent('entreno-terminado'));
-    await refrescar();
-  } else pintar();
-}
-
-async function enviarChat() {
-  const m = textoChat.trim();
-  if (!m || chat.pensando) return;
-  if (!chat.conv) chat.conv = nuevaConv();
-  chat.mensajes.push({ rol: 'usuario', texto: m, recien: true });
-  textoChat = ''; chat.pensando = true; pintar();
-  raiz.querySelector('textarea[name=chat]')?.blur();
-  // La hora de ahora y el día que estás viendo (hoy, mañana o el que sea)
-  const r = await llamarFuncion('asistente', { mensaje: m, fecha, hoy: hoyISO(), ahora: aHora(minutosAhora()), conversacion: chat.conv });
-  chat.pensando = false;
-  const textos = { falta_clave: 'The Claude key is missing. Add the ANTHROPIC_API_KEY secret in Supabase (Edge Functions › Secrets).' };
-  chat.mensajes.push(r?.ok
-    ? { id: r.id, rol: 'asistente', texto: r.texto, propuesta: r.propuesta, estado: r.estado, recien: true }
-    : { rol: 'asistente', texto: textos[r?.error] || r?.mensaje || 'That did not work. Try again.', hecho: r?.hecho, error: true, recien: true });
-  if (typeof r?.gasto_mes === 'number') chat.gasto = r.gasto_mes;
-  pintar();
-}
-
-function nuevaConversacion() {
-  if (chat.pensando) return;
-  chat.conv = nuevaConv(); chat.mensajes = []; textoChat = '';
-  pintar();
-}
+// ----- Talk to Claude: abre Claude (en el iPhone, su app). Enlace fijo: aquí no se usa la API ni se gasta nada -----
+const botonClaude = () => '<a class="boton principal-b hablar-claude ap" href="https://claude.ai/new" target="_blank" rel="noopener">Talk to Claude</a>';
 
 // ----- Gimnasio: si lo del centro es el gimnasio, un enlace para apuntar el entreno en directo -----
 function enlaceGym(v) {
@@ -923,9 +811,6 @@ function alHacerClic(e) {
   const { acc, id } = el.dataset;
   switch (acc) {
     case 'hecho': alternarHecho(id); break;
-    case 'chat-nueva': nuevaConversacion(); break;
-    case 'chat-aplicar': resolverPropuesta(id, true); break;
-    case 'chat-cancelar': resolverPropuesta(id, false); break;
     case 'saltar': alternarHecho(id, 'saltado'); break;
     case 'gym': window.dispatchEvent(new CustomEvent('ir-gimnasio', { detail: id || null })); break;
     case 'agua': {
