@@ -129,10 +129,11 @@ Tabla `salud` (clave `user_id` + `fecha`): `horas_sueno`, `profundo`, `ligero`, 
 con la función `guardar_salud(p_token, p_datos)` (el sueño se calcula en `privado.calcular_sueno`: solo muestras de la noche que termina ese día (punto medio entre las 18:00 del día anterior y las 14:00; las de otras noches se descartan),
 sin «In Bed» ni «Awake», sin solapes ni duplicados y solo el bloque principal;
 los tramos se guardan en `salud.sueno_bruto` y `privado.recalcular_sueno(uid, fecha)` rehace un día; `pasos_ayer` va al día anterior; `pasos_hoy` a hoy, guardando el mayor, y tacha «pasos» de hoy al llegar a la meta) (clave en `privado.salud_tokens`, solo su huella). Hoy enseña «Día ligero» (< 6 h),
-«normal» (6–7 h) o «completo» (≥ 7 h). Ids y metas de las casillas que marca: `ajustes.datos.salud` (`casilla_sueno`, `casilla_pasos`, `horas`, `meta_pasos`; por defecto `sueno`, `pasos`, 7 h, 10.000).
+«normal» (6–7 h) o «completo» (≥ 7 h). Ids y metas de las casillas que marca: `ajustes.datos.salud` (`casilla_sueno`, `casilla_pasos`, `horas`, `tachar_pasos`; por defecto `sueno`, `pasos`, 7 h y, para los pasos, `meta_pasos` o 10.000).
 Pasos: tira con barra bajo la fecha de Hoy (`pasosDia`; si hoy no hay o son 0, los de ayer con «yesterday») y tarjeta «Steps» en Progreso, con la meta a trazos
 (opción `meta` de `grafica.js`). Filtro propio `pasos != null`, aparte del del sueño. Hoy va en la gráfica, pero no en la media de 7 días; en «X of N days» solo si ya llegó a la meta.
-Meta: `metaPasos(ajustes)` en `resumen.js`. Una cifra `data-contar` con separador de miles lleva además `data-miles`.
+Dos cifras distintas en `ajustes.datos.salud`: `meta_pasos` (10.000) es la que se enseña (`metaPasos(ajustes)` en `resumen.js`);
+`tachar_pasos` (9.000) es solo el umbral con el que `guardar_salud` tacha la casilla. No las mezcles. Una cifra `data-contar` con separador de miles lleva además `data-miles`.
 
 «Habla con tu app» (Hoy, sustituye a «Cambio de planes»; la función vieja `cambio-de-planes` ya no se usa): chat con la Edge Function
 `supabase/functions/asistente` (verify_jwt, lee y escribe con la sesión). Claude `claude-haiku-5-5`, sin pensar, máx. 1500 tokens por respuesta,

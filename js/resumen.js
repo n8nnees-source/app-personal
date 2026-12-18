@@ -89,5 +89,6 @@ export const esBloqueDeGym = (b, rutinas = []) => {
 };
 export const hayGimnasio = (bloques = [], rutinas = []) => bloques.some(b => esBloqueDeGym(b, rutinas));
 
-// Meta de pasos del día (la misma que usa guardar_salud en Supabase para tachar la casilla)
+// Meta de pasos que se ENSEÑA (barra, gráfica y «X of N days»). La casilla se tacha sola antes, al llegar a
+// ajustes.datos.salud.tachar_pasos: eso lo hace guardar_salud en Supabase, no la app
 export const metaPasos = ajustes => Number(ajustes?.salud?.meta_pasos) || 10000;

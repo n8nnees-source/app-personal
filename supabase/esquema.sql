@@ -234,8 +234,8 @@ create table public.salud (
 create table privado.salud_tokens (hash text primary key, user_id uuid not null references auth.users on delete cascade, creado timestamptz not null default now());
 -- public.guardar_salud(p_token text, p_datos jsonb): security definer; comprueba la clave, guarda en salud
 -- (sueño hoy, pasos_ayer en el día anterior, pasos_hoy hoy guardando el mayor) y marca las casillas de sueño (>= 7 h)
--- y pasos (>= 10.000) del día que toque. Código completo en las migraciones «salud_y_atajo», «guardar_salud_pasos_hoy»,
--- «sueno_sin_solapes», «guardar_salud_usa_calcular_sueno» y «sueno_solo_su_noche».
+-- y pasos (>= ajustes.datos.salud.tachar_pasos; si falta, meta_pasos o 10.000) del día que toque. Código completo en las migraciones «salud_y_atajo», «guardar_salud_pasos_hoy»,
+-- «sueno_sin_solapes», «guardar_salud_usa_calcular_sueno», «sueno_solo_su_noche» y «guardar_salud_umbral_tachar_pasos».
 -- privado.calcular_sueno(texto, fecha): solo la noche que termina ese día: una muestra cuenta si su punto medio cae entre las 18:00
 -- del día anterior y las 14:00 (Madrid); las de otras noches se descartan enteras. «In Bed» y «Awake» se ignoran (ni suman ni restan).
 -- Cada trocito cuenta una vez con su fase más profunda (Profundo > REM > Ligero > Dormido); solo el bloque principal (huecos de > 90 min separan bloques).
