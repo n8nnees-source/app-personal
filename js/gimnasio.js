@@ -34,7 +34,7 @@ const kgN = v => { const n = Number(String(v ?? '').replace(',', '.')); return N
 const kgCorto = k => k == null || Number(k) === 0 ? '—' : num(k, 2);
 const serieTxt = s => `${kgCorto(s.kg)} × ${s.reps ?? '—'}`;
 const fechaCorta = iso => { const d = deISO(iso); return `${DIAS[(d.getDay() + 6) % 7].slice(0, 3)} ${d.getDate()} ${MESES_CORTOS[d.getMonth()]}`; };
-const hace = iso => { const n = Math.round((deISO(hoyISO()) - deISO(iso)) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días`; };
+const hace = iso => { const n = Math.round((deISO(hoyISO()) - deISO(iso)) / 864e5); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
 const reloj = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const hms = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 const duracion = ms => { const m = Math.round(ms / 6e4); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`; };
@@ -91,7 +91,7 @@ export async function refrescar() {
       if (ses.ejercicios.some(e => e.filas.some(f => f.id === s.id))) continue;
       let e = ses.ejercicios.find(x => x.nombre === s.ejercicio);
       if (!e) ses.ejercicios.push(e = { nombre: s.ejercicio, filas: [] });
-      e.filas.push({ tipo: s.tipo, kg: s.kg == null ? '' : String(s.kg).replace('.', ','), reps: s.reps == null ? '' : String(s.reps), id: s.id, hecha: s.hecha });
+      e.filas.push({ tipo: s.tipo, kg: s.kg == null ? '' : String(s.kg), reps: s.reps == null ? '' : String(s.reps), id: s.id, hecha: s.hecha });
     }
     if (migrar) for (const e of ses.ejercicios) {
       const objetivo = Math.max(ultimaVez(e.nombre).series.length, Number(planDe(e.nombre)?.series) || 0, 1);
@@ -173,21 +173,21 @@ function pantallaElegir() {
     : [...rutinas].sort((a, b) => (ultima(a) ?? '') < (ultima(b) ?? '') ? -1 : 1)[0]?.id;
   const n = ses ? marcadas().length : 0;
   return `<div class="pagina gym">
-    ${cabeceraGrande('Gimnasio', 'elige el día')}
+    ${cabeceraGrande('Gym', 'pick the day')}
     ${ses ? `<button type="button" class="gym-rut en-curso" data-acc="seguir">
       <span class="gym-rut-n">●</span>
-      <span><span class="gym-rut-t">Seguir con ${esc(ses.nombre)}</span>
-      <span class="etiqueta">${n} ${n === 1 ? 'serie' : 'series'} · empezaste hace ${duracion(Date.now() - new Date(ses.inicio))}</span></span>
+      <span><span class="gym-rut-t">Continue ${esc(ses.nombre)}</span>
+      <span class="etiqueta">${n} ${n === 1 ? 'set' : 'sets'} · started ${duracion(Date.now() - new Date(ses.inicio))} ago</span></span>
       <span class="fl">${FL}</span></button>` : ''}
     ${rutinas.length ? `<div class="gym-ruts">${rutinas.map((r, i) => {
       const u = ultima(r), es = r.id === toca && !ses;
       return `<button type="button" class="gym-rut${es ? ' toca' : ''}" data-acc="empezar" data-id="${esc(r.id)}">
         <span class="gym-rut-n">${n2(i)}</span>
         <span><span class="gym-rut-t">${esc(r.nombre)}</span>
-        <span class="etiqueta">${es ? '<span class="cereza">● Te toca</span> · ' : ''}${r.ejercicios.length} ${r.ejercicios.length === 1 ? 'ejercicio' : 'ejercicios'}${u ? ` · ${fechaCorta(u)} (${hace(u)})` : ''}</span></span>
+        <span class="etiqueta">${es ? '<span class="cereza">● Up next</span> · ' : ''}${r.ejercicios.length} ${r.ejercicios.length === 1 ? 'exercise' : 'exercises'}${u ? ` · ${fechaCorta(u)} (${hace(u)})` : ''}</span></span>
         <span class="fl">${FL}</span></button>`;
-    }).join('')}</div>` : '<section class="tarjeta"><p class="vacio">Aún no hay rutinas. Créalas en Plan › Entreno o pídele a Claude que las pase a Supabase.</p></section>'}
-    <div class="acciones"><button type="button" class="enlace" data-acc="salir">Volver a Hoy</button></div>
+    }).join('')}</div>` : '<section class="tarjeta"><p class="vacio">No routines yet. Create them in Plan › Training or ask Claude to move them to Supabase.</p></section>'}
+    <div class="acciones"><button type="button" class="enlace" data-acc="salir">Back to Today</button></div>
   </div>`;
 }
 
@@ -195,47 +195,47 @@ function pantallaEntreno() {
   const { n, vol } = totales();
   return `<div class="gym gym-entreno">
     <header class="gym-barra">
-      <button type="button" class="enlace" data-acc="salir-entreno">Salir</button>
-      <span class="gym-cifra"><b id="gym-tiempo">${hms(Date.now() - Date.parse(ses.inicio))}</b><small>duración</small></span>
+      <button type="button" class="enlace" data-acc="salir-entreno">Exit</button>
+      <span class="gym-cifra"><b id="gym-tiempo">${hms(Date.now() - Date.parse(ses.inicio))}</b><small>duration</small></span>
       <span class="gym-cifra"><b>${num(vol)}</b><small>kg</small></span>
-      <span class="gym-cifra"><b>${n}</b><small>${n === 1 ? 'serie' : 'series'}</small></span>
-      <button type="button" class="boton principal-b peq" data-acc="terminar">Terminar</button>
+      <span class="gym-cifra"><b>${n}</b><small>${n === 1 ? 'set' : 'sets'}</small></span>
+      <button type="button" class="boton principal-b peq" data-acc="terminar">Finish</button>
     </header>
-    <div class="gym-cab"><h1 class="gym-titulo">${esc(ses.nombre)}</h1><p class="etiqueta">/ En curso · ${ses.ejercicios.length} ${ses.ejercicios.length === 1 ? 'ejercicio' : 'ejercicios'}</p></div>
-    ${ses.ejercicios.length ? ses.ejercicios.map(tarjetaEjercicio).join('') : '<p class="vacio">Sin ejercicios: añade el primero.</p>'}
-    <div class="acciones gym-final"><button type="button" class="boton principal-b" data-acc="anadir-ej">Añadir ejercicio</button></div>
+    <div class="gym-cab"><h1 class="gym-titulo">${esc(ses.nombre)}</h1><p class="etiqueta">/ In progress · ${ses.ejercicios.length} ${ses.ejercicios.length === 1 ? 'exercise' : 'exercises'}</p></div>
+    ${ses.ejercicios.length ? ses.ejercicios.map(tarjetaEjercicio).join('') : '<p class="vacio">No exercises: add the first one.</p>'}
+    <div class="acciones gym-final"><button type="button" class="boton principal-b" data-acc="anadir-ej">Add exercise</button></div>
   </div>`;
 }
 
 function tarjetaEjercicio(e, i) {
   const ult = ultimaVez(e.nombre), plan = planDe(e.nombre);
   const hechas = e.filas.filter(f => f.id && deTrabajo(f)).length;
-  const meta = [plan ? `${plan.series} × ${plan.reps || '—'}` : 'fuera de la rutina', `descanso ${reloj(segundosDescanso(e.nombre))}`,
-    ult.fecha ? `última vez ${fechaCorta(ult.fecha)}` : 'primera vez'].join(' · ');
+  const meta = [plan ? `${plan.series} × ${plan.reps || '—'}` : 'not in the routine', `rest ${reloj(segundosDescanso(e.nombre))}`,
+    ult.fecha ? `last time ${fechaCorta(ult.fecha)}` : 'first time'].join(' · ');
   let nNormal = 0;
   const filas = e.filas.map((f, j) => {
     const a = ult.series[j], s = sugerencia(i, j);
-    const et = f.tipo === 'calentamiento' ? 'C' : f.tipo === 'fallo' ? 'F' : String(++nNormal);
+    const et = f.tipo === 'calentamiento' ? 'W' : f.tipo === 'fallo' ? 'F' : String(++nNormal);
     let sube = '';
     if (f.id && a && deTrabajo(f)) {
       const dk = kgN(f.kg) - Number(a.kg || 0), dr = Number(f.reps || 0) - Number(a.reps || 0);
       sube = dk > 0 ? `+${num(dk, 2)}` : dk === 0 && dr > 0 ? `+${dr} rep` : '';
     }
     return `<div class="gym-fila${f.id ? ' ok' : ''}${f.id && recien === `${i}-${j}` ? ' recien' : ''}">
-      <button type="button" class="gym-sn ${f.tipo}" data-acc="fila" data-i="${i}" data-j="${j}" aria-label="Serie ${et}: cambiar tipo o quitar">${et}</button>
+      <button type="button" class="gym-sn ${f.tipo}" data-acc="fila" data-i="${i}" data-j="${j}" aria-label="Set ${et}: change type or remove">${et}</button>
       <span class="gym-ant">${a ? serieTxt(a) : '—'}${sube ? `<em>${sube}</em>` : ''}</span>
-      <input inputmode="decimal" enterkeyhint="next" autocomplete="off" data-i="${i}" data-j="${j}" data-c="kg" value="${esc(f.kg)}" placeholder="${esc(s.kg)}" aria-label="Kilos, serie ${et}">
-      <input inputmode="numeric" enterkeyhint="done" autocomplete="off" data-i="${i}" data-j="${j}" data-c="reps" value="${esc(f.reps)}" placeholder="${esc(s.reps)}" aria-label="Repeticiones, serie ${et}">
-      <button type="button" class="gym-ck" data-acc="ok" data-i="${i}" data-j="${j}" aria-pressed="${Boolean(f.id)}" aria-label="Serie ${et} hecha">✓</button>
+      <input inputmode="decimal" enterkeyhint="next" autocomplete="off" data-i="${i}" data-j="${j}" data-c="kg" value="${esc(f.kg)}" placeholder="${esc(s.kg)}" aria-label="Kilos, set ${et}">
+      <input inputmode="numeric" enterkeyhint="done" autocomplete="off" data-i="${i}" data-j="${j}" data-c="reps" value="${esc(f.reps)}" placeholder="${esc(s.reps)}" aria-label="Reps, set ${et}">
+      <button type="button" class="gym-ck" data-acc="ok" data-i="${i}" data-j="${j}" aria-pressed="${Boolean(f.id)}" aria-label="Set ${et} done">✓</button>
     </div>`;
   }).join('');
   return `<section class="gym-ej${plan && hechas >= plan.series ? ' completo' : ''}" data-ej="${i}">
     <div class="gym-ej-cab"><span class="gym-ej-n">${n2(i)}</span><h2 class="gym-ej-t">${esc(e.nombre)}</h2>
-      <button type="button" class="gym-x" data-acc="quitar-ej" data-i="${i}" aria-label="Quitar ${esc(e.nombre)}">×</button></div>
+      <button type="button" class="gym-x" data-acc="quitar-ej" data-i="${i}" aria-label="Remove ${esc(e.nombre)}">×</button></div>
     <p class="etiqueta gym-ej-meta">${esc(meta)}</p>
-    <div class="gym-fila gym-th" aria-hidden="true"><span>Serie</span><span>Anterior</span><span>kg</span><span>Reps</span><span>✓</span></div>
+    <div class="gym-fila gym-th" aria-hidden="true"><span>Set</span><span>Previous</span><span>kg</span><span>Reps</span><span>✓</span></div>
     ${filas}
-    <button type="button" class="gym-mas" data-acc="mas-serie" data-i="${i}"><span class="cereza">+</span> Añadir serie</button>
+    <button type="button" class="gym-mas" data-acc="mas-serie" data-i="${i}"><span class="cereza">+</span> Add set</button>
   </section>`;
 }
 
@@ -244,23 +244,23 @@ function pantallaResumen() {
   // % de kilos movidos frente a la última vez, solo con los ejercicios que ya habías hecho
   const pct = volAntes ? Math.round(100 * (volComparable - volAntes) / volAntes) : null;
   return `<div class="pagina gym">
-    ${cabeceraGrande('Hecho', `${esc(nombre)} · ${duracion(ms)}`)}
+    ${cabeceraGrande('Done', `${esc(nombre)} · ${duracion(ms)}`)}
     <div class="gym-res-cifras">
-      <div><b>${series}</b><span class="etiqueta">series</span></div>
-      <div><b>${num(volumen)}</b><span class="etiqueta">kg movidos</span></div>
-      <div><b class="${pct > 0 ? 'cereza' : ''}">${pct == null ? '—' : (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct) + '\u00a0%'}</b><span class="etiqueta">frente a la última vez</span></div>
+      <div><b>${series}</b><span class="etiqueta">sets</span></div>
+      <div><b>${num(volumen)}</b><span class="etiqueta">kg lifted</span></div>
+      <div><b class="${pct > 0 ? 'cereza' : ''}">${pct == null ? '—' : (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct) + '\u00a0%'}</b><span class="etiqueta">vs last time</span></div>
     </div>
     <section class="tarjeta ap">
-      <div class="tarjeta-cab"><h2>Frente a la última vez</h2></div>
+      <div class="tarjeta-cab"><h2>Compared with last time</h2></div>
       <ol class="gym-resumen">${filas.map((f, i) => `<li>
         <span class="gym-ej-n">${n2(i)}</span>
-        <span class="gym-r-ej">${esc(f.nombre)}${f.record ? ' <span class="cereza">· mejor marca</span>' : ''}<small>${esc(f.hoy)}</small></span>
+        <span class="gym-r-ej">${esc(f.nombre)}${f.record ? ' <span class="cereza">· personal best</span>' : ''}<small>${esc(f.hoy)}</small></span>
         <span class="gym-cambio${f.sube ? ' sube' : ''}">${esc(f.cambio)}</span>
       </li>`).join('')}</ol>
-      <p class="etiqueta">Se compara tu mejor serie de cada ejercicio (más peso; con el mismo peso, más repeticiones).</p>
+      <p class="etiqueta">Compares your best set of each exercise (more weight; with the same weight, more reps).</p>
     </section>
-    <div class="acciones"><button type="button" class="boton principal-b" data-acc="salir">Volver a Hoy</button>
-      <button type="button" class="boton" data-acc="otra">Ver los días</button></div>
+    <div class="acciones"><button type="button" class="boton principal-b" data-acc="salir">Back to Today</button>
+      <button type="button" class="boton" data-acc="otra">See the days</button></div>
   </div>`;
 }
 
@@ -270,9 +270,9 @@ function pintarDescanso() {
   if (!barra) {
     barra = document.createElement('div');
     barra.id = 'gym-descanso'; barra.className = 'gym-desc'; barra.setAttribute('role', 'timer'); barra.hidden = true;
-    barra.innerHTML = `<i class="gym-desc-prog"></i><span class="etiqueta">Descanso</span><b id="gym-cuenta">0:00</b>
+    barra.innerHTML = `<i class="gym-desc-prog"></i><span class="etiqueta">Rest</span><b id="gym-cuenta">0:00</b>
       <button type="button" data-acc="descanso" data-d="-15">−15</button><button type="button" data-acc="descanso" data-d="15">+15</button>
-      <button type="button" data-acc="descanso" data-d="0">Saltar</button>`;
+      <button type="button" data-acc="descanso" data-d="0">Skip</button>`;
     barra.addEventListener('click', alHacerClic);
     document.body.appendChild(barra);
   }
@@ -281,7 +281,7 @@ function pintarDescanso() {
   document.body.classList.toggle('con-descanso', visible);
   if (!visible) return;
   const s = (descanso.fin - Date.now()) / 1000;
-  barra.querySelector('#gym-cuenta').textContent = s > 0 ? reloj(s) : '¡Vamos!';
+  barra.querySelector('#gym-cuenta').textContent = s > 0 ? reloj(s) : 'Go!';
   barra.querySelector('.gym-desc-prog').style.setProperty('--p', Math.max(0, Math.min(1, s / descanso.total)).toFixed(3));
   barra.classList.toggle('acabado', s <= 0);
 }
@@ -400,12 +400,12 @@ function alCambiar(e) {
 async function opcionesFila(i, j) {
   const f = ses.ejercicios[i].filas[j];
   const v = await elegir({
-    titulo: `Serie ${j + 1} · ${ses.ejercicios[i].nombre}`,
+    titulo: `Set ${j + 1} · ${ses.ejercicios[i].nombre}`,
     opciones: [
       { valor: 'normal', texto: 'Normal', clase: f.tipo === 'normal' ? 'main' : '' },
-      { valor: 'calentamiento', texto: 'Calentamiento', detalle: 'No cuenta para el volumen ni la comparación', clase: f.tipo === 'calentamiento' ? 'main' : '' },
-      { valor: 'fallo', texto: 'Al fallo', clase: f.tipo === 'fallo' ? 'main' : '' },
-      { valor: 'quitar', texto: 'Quitar esta serie', detalle: f.id ? 'Se borra también en Supabase' : '', clase: 'peligro' },
+      { valor: 'calentamiento', texto: 'Warm-up', detalle: 'Does not count towards volume or the comparison', clase: f.tipo === 'calentamiento' ? 'main' : '' },
+      { valor: 'fallo', texto: 'To failure', clase: f.tipo === 'fallo' ? 'main' : '' },
+      { valor: 'quitar', texto: 'Remove this set', detalle: f.id ? 'Also deleted in Supabase' : '', clase: 'peligro' },
     ],
   });
   if (!v) return;
@@ -421,7 +421,7 @@ async function opcionesFila(i, j) {
 
 async function quitarEjercicio(i) {
   const e = ses.ejercicios[i], hechas = e.filas.filter(f => f.id);
-  if (!confirm(`¿Quitar ${e.nombre} de este entreno?${hechas.length ? ` Se borrarán sus ${hechas.length} ${hechas.length === 1 ? 'serie' : 'series'} marcadas, también en Supabase.` : ''}`)) return;
+  if (!confirm(`Remove ${e.nombre} from this workout?${hechas.length ? ` Its ${hechas.length} ticked ${hechas.length === 1 ? 'set' : 'sets'} will be deleted, in Supabase too.` : ''}`)) return;
   for (const f of hechas) borrar('series', { id: f.id });
   ses.ejercicios.splice(i, 1);
   guardarSes(); repintar();
@@ -434,18 +434,18 @@ function buscarEjercicio() {
   const todos = [...new Set([...ejercicios.keys(), ...rutinas.flatMap(r => r.ejercicios.map(e => e.nombre))])].filter(n => !ya.has(n)).sort((a, b) => a.localeCompare(b, 'es'));
   const deRutina = n => rutinas.find(r => r.ejercicios.some(e => e.nombre === n))?.nombre ?? '';
   dlg.innerHTML = `<form class="form gym-buscar" method="dialog">
-    <h2>Añadir ejercicio</h2>
-    <input type="search" id="gym-q" placeholder="Buscar o escribir uno nuevo" autocomplete="off" enterkeyhint="search">
+    <h2>Add exercise</h2>
+    <input type="search" id="gym-q" placeholder="Search or type a new one" autocomplete="off" enterkeyhint="search">
     <ul class="gym-buscar-lista" id="gym-res"></ul>
-    <div class="form-botones"><span class="hueco"></span><button type="submit" class="btn" value="">Cancelar</button></div></form>`;
+    <div class="form-botones"><span class="hueco"></span><button type="submit" class="btn" value="">Cancel</button></div></form>`;
   const q = dlg.querySelector('#gym-q'), res = dlg.querySelector('#gym-res');
   const pintarLista = () => {
     const t = sinTildes(q.value), escrito = q.value.trim();
     const encontrados = todos.filter(n => sinTildes(n).includes(t)).slice(0, 80);
     const nuevo = escrito && !todos.some(n => sinTildes(n) === t) && !ya.has(escrito);
     res.innerHTML = encontrados.map(n => `<li><button type="submit" value="${esc(n)}">${esc(n)}<small>${esc(deRutina(n))}</small></button></li>`).join('')
-      + (nuevo ? `<li><button type="submit" value="${esc(escrito)}">${esc(escrito)}<small class="cereza">nuevo</small></button></li>` : '')
-      || '<li class="vacio">No hay ninguno con ese nombre.</li>';
+      + (nuevo ? `<li><button type="submit" value="${esc(escrito)}">${esc(escrito)}<small class="cereza">new</small></button></li>` : '')
+      || '<li class="vacio">None with that name.</li>';
   };
   q.addEventListener('input', pintarLista);
   q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); res.querySelector('button')?.click(); } });
@@ -480,12 +480,12 @@ async function anadirEjercicio() {
 async function salirDelEntreno() {
   const n = marcadas().length;
   const v = await elegir({
-    titulo: `Salir de ${ses.nombre}`,
-    texto: `Llevas ${n} ${n === 1 ? 'serie marcada' : 'series marcadas'} y ${duracion(Date.now() - new Date(ses.inicio))}.`,
+    titulo: `Exit ${ses.nombre}`,
+    texto: `You have ${n} ticked ${n === 1 ? 'set' : 'sets'} and ${duracion(Date.now() - new Date(ses.inicio))}.`,
     opciones: [
-      { valor: 'pausar', texto: 'Pausar', detalle: 'Sales y lo sigues luego desde Hoy' },
-      { valor: 'terminar', texto: 'Terminar y guardar', detalle: 'Ves el resumen frente a la última vez', clase: 'main' },
-      { valor: 'descartar', texto: 'Descartar', detalle: 'Se borra el entreno y sus series', clase: 'peligro' },
+      { valor: 'pausar', texto: 'Pause', detalle: 'Leave and continue later from Today' },
+      { valor: 'terminar', texto: 'Finish and save', detalle: 'See the summary compared with last time', clase: 'main' },
+      { valor: 'descartar', texto: 'Discard', detalle: 'Deletes the workout and its sets', clase: 'peligro' },
     ],
   });
   if (v === 'pausar') { mantenerPantalla(false); window.dispatchEvent(new CustomEvent('ir-pestana', { detail: 'hoy' })); }
@@ -496,7 +496,7 @@ async function salirDelEntreno() {
 // Borra el entreno aquí y en Supabase (sus series se borran con él). Lo pendiente de enviar de este entreno se quita de la cola.
 function descartar(preguntar = true) {
   const n = marcadas().length;
-  if (preguntar && !confirm(`¿Descartar ${ses.nombre}?${n ? ` Se borrarán sus ${n} ${n === 1 ? 'serie' : 'series'}, también en Supabase.` : ''} No se puede deshacer.`)) return;
+  if (preguntar && !confirm(`Discard ${ses.nombre}?${n ? ` Its ${n} ${n === 1 ? 'set' : 'sets'} will be deleted, in Supabase too.` : ''} This cannot be undone.`)) return;
   const id = ses.id;
   quitarDeCola(x => (x.tabla === 'series' && x.fila.entreno === id) || (x.tabla === 'entrenos' && x.fila.id === id && x.op !== 'borrar'));
   borrar('entrenos', { id });
@@ -510,11 +510,11 @@ function descartar(preguntar = true) {
 function terminar(yaElegido = false) {
   const hechas = marcadas(), nTrabajo = hechas.filter(deTrabajo).length;
   if (!hechas.length) {
-    if (!confirm('No has marcado ninguna serie. ¿Descartar este entreno?')) return;
+    if (!confirm('You have not ticked any set. Discard this workout?')) return;
     descartar(false);
     return;
   }
-  if (!yaElegido && !confirm(`¿Terminar ${ses.nombre}? Llevas ${nTrabajo} ${nTrabajo === 1 ? 'serie' : 'series'}.`)) return;
+  if (!yaElegido && !confirm(`Finish ${ses.nombre}? You have ${nTrabajo} ${nTrabajo === 1 ? 'set' : 'sets'}.`)) return;
   const fin = new Date().toISOString();
   actualizar('entrenos', { id: ses.id, fin });
   window.dispatchEvent(new CustomEvent('entreno-terminado'));
@@ -541,13 +541,13 @@ function calcularResumen(hechas, ms) {
   const filas = nombres.map(nombre => {
     const hoy = hechas.filter(s => s.ejercicio === nombre), ult = ultimaVez(nombre).series, a = mejor(hoy), b = mejor(ult);
     if (ult.length) { volAntes += vol(ult); comparable += vol(hoy); }
-    let cambio = 'nuevo', sube = false;
+    let cambio = 'new', sube = false;
     if (a && b) {
       const dk = Number(a.kg ?? 0) - Number(b.kg ?? 0), dr = (a.reps ?? 0) - (b.reps ?? 0);
       if (dk) { cambio = `${dk > 0 ? '+' : '−'}${num(Math.abs(dk), 2)} kg`; sube = dk > 0; }
       else if (dr) { cambio = `${dr > 0 ? '+' : '−'}${Math.abs(dr)} ${Math.abs(dr) === 1 ? 'rep' : 'reps'}`; sube = dr > 0; }
-      else cambio = 'igual';
-    } else if (!a) cambio = 'solo calentamiento';
+      else cambio = 'same';
+    } else if (!a) cambio = 'warm-up only';
     const antes = Math.max(0, ...historial.filter(s => s.ejercicio === nombre && deTrabajo(s)).map(e1rm));
     const record = Boolean(a && antes && e1rm(a) > antes);
     return { nombre, hoy: a ? (a.kg ? `${num(a.kg, 2)} kg × ${a.reps ?? '—'}` : `${a.reps ?? '—'} reps`) : '—', cambio, sube, record };

@@ -50,11 +50,11 @@ function contarCifras(raiz) {
   for (const el of raiz.querySelectorAll('[data-contar]')) {
     const meta = Number(el.dataset.contar);
     if (!meta) continue;
-    const t0 = performance.now();
+    const t0 = performance.now(), texto = n => 'miles' in el.dataset ? n.toLocaleString('en-GB') : n;   // data-miles: «6,707»
     const paso = ahora => {
       if (!el.isConnected) return;
       const t = Math.min(1, (ahora - t0) / CONTEO), suave = 1 - Math.pow(1 - t, 3);
-      el.textContent = Math.round(meta * suave);
+      el.textContent = texto(Math.round(meta * suave));
       if (t < 1) requestAnimationFrame(paso);
     };
     el.textContent = '0';

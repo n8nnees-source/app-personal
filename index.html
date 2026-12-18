@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Mi app</title>
-<meta name="description" content="Mi día, objetivos, plan y progreso">
+<title>My app</title>
+<meta name="description" content="My day, goals, plan and progress">
 <meta name="theme-color" content="#0B0B0B">
 <meta name="color-scheme" content="dark">
 <link rel="manifest" href="./manifest.json">
@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Mi app">
+<meta name="apple-mobile-web-app-title" content="My app">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -25,18 +25,18 @@
 
 <!-- Falta configurar Supabase en js/config.js -->
 <div class="pantalla centro" id="sin-config" hidden>
-  <div class="card"><h1>Falta configurar</h1><p class="sub">Rellena <code>js/config.js</code> con la dirección y la clave publishable de tu proyecto de Supabase.</p></div>
+  <div class="card"><h1>Setup needed</h1><p class="sub">Fill in <code>js/config.js</code> with your Supabase project URL and publishable key.</p></div>
 </div>
 
 <!-- Iniciar sesión -->
 <div class="pantalla centro" id="login" hidden>
   <form class="card form" id="form-login">
-    <h1>Mi app</h1>
-    <p class="sub">Entra con tu correo y tu contraseña.</p>
-    <label class="campo"><span>Correo</span><input name="correo" type="email" autocomplete="username" required></label>
-    <label class="campo"><span>Contraseña</span><input name="contrasena" type="password" autocomplete="current-password" required></label>
+    <h1>My app</h1>
+    <p class="sub">Sign in with your email and password.</p>
+    <label class="campo"><span>Email</span><input name="correo" type="email" autocomplete="username" required></label>
+    <label class="campo"><span>Password</span><input name="contrasena" type="password" autocomplete="current-password" required></label>
     <p class="error" id="login-error" hidden></p>
-    <button type="submit" class="btn main">Entrar</button>
+    <button type="submit" class="btn main">Sign in</button>
   </form>
 </div>
 
@@ -44,26 +44,26 @@
 <div class="pantalla" id="app" hidden>
   <!-- Cabecera: en el PC, marca + pestañas + fecha; en el móvil las pestañas bajan a una barra fija -->
   <header class="cabecera">
-    <p class="marca">Mi día<span class="cereza">.</span></p>
-    <nav class="pestanas" aria-label="Secciones">
-      <button type="button" data-p="hoy">Hoy</button>
-      <button type="button" data-p="calendario">Calendario</button>
-      <button type="button" data-p="semana">Semana</button>
-      <button type="button" data-p="objetivos">Objetivos</button>
+    <p class="marca">My day<span class="cereza">.</span></p>
+    <nav class="pestanas" aria-label="Sections">
+      <button type="button" data-p="hoy">Today</button>
+      <button type="button" data-p="calendario">Calendar</button>
+      <button type="button" data-p="semana">Week</button>
+      <button type="button" data-p="objetivos">Goals</button>
       <button type="button" data-p="plan">Plan</button>
-      <button type="button" data-p="progreso">Progreso</button>
+      <button type="button" data-p="progreso">Progress</button>
     </nav>
     <p class="fecha-cab" id="fecha-cab"></p>
   </header>
   <p class="estado" id="estado" role="status" hidden></p>
   <main>
-    <section id="p-hoy" data-titulo="Hoy"></section>
-    <section id="p-calendario" data-titulo="Calendario" hidden></section>
-    <section id="p-semana" data-titulo="Semana" hidden></section>
-    <section id="p-objetivos" data-titulo="Objetivos" hidden></section>
+    <section id="p-hoy" data-titulo="Today"></section>
+    <section id="p-calendario" data-titulo="Calendar" hidden></section>
+    <section id="p-semana" data-titulo="Week" hidden></section>
+    <section id="p-objetivos" data-titulo="Goals" hidden></section>
     <section id="p-plan" data-titulo="Plan" hidden></section>
-    <section id="p-progreso" data-titulo="Progreso" hidden></section>
-    <section id="p-gimnasio" data-titulo="Gimnasio" hidden></section>
+    <section id="p-progreso" data-titulo="Progress" hidden></section>
+    <section id="p-gimnasio" data-titulo="Gym" hidden></section>
   </main>
 </div>
 

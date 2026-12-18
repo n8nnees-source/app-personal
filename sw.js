@@ -4,7 +4,7 @@
 // - Librerías externas con versión fija (Supabase, letras): «primero la copia guardada», no cambian.
 // Los datos (Supabase) NO pasan por aquí: van siempre directos.
 // VERSION solo hace falta subirla si cambias ESTE archivo; los demás se actualizan solos.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CACHE = 'mi-app-' + VERSION;
 const ARCHIVOS = [
   './', './index.html', './manifest.json', './css/estilos.css',

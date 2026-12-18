@@ -1,10 +1,11 @@
 // Fechas de la app. Regla clave: el día cambia a las 5:00 de la mañana,
 // así que si te acuestas tarde sigues en el mismo día.
 const HORA_CORTE = 5;
-export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-export const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-export const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
-export const DIAS_PLURAL = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos']; // «los domingos»
+// La interfaz va en inglés (británico: «Thursday 17 December»); los nombres del código siguen en español
+export const MESES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const MESES_CORTOS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const DIAS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+export const DIAS_PLURAL = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays']; // «on Sundays»
 
 const dos = n => String(n).padStart(2, '0');
 
@@ -46,7 +47,7 @@ export function minutosAhora() {
   return t < HORA_CORTE * 60 ? t + 1440 : t;
 }
 
-// "2026-12-13" → { dia: "domingo", num: 13, mes: "diciembre" }
+// "2026-12-13" → { dia: "Sunday", num: 13, mes: "December" }
 export function partes(iso) {
   const d = deISO(iso);
   return { dia: DIAS[diaSemana(iso) - 1], num: d.getDate(), mes: MESES[d.getMonth()] };

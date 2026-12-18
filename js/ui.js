@@ -6,8 +6,8 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 
 export const nuevoId = (prefijo = 'x') => prefijo + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
-// 3705 → «3.705». useGrouping 'always': en español, por norma, 1900 sale sin punto; aquí lo queremos siempre.
-export const num = (n, dec = 0) => Number(n || 0).toLocaleString('es-ES', { maximumFractionDigits: dec, useGrouping: 'always' });
+// 3705 → «3,705» y 62.5 → «62.5» (la interfaz va en inglés británico)
+export const num = (n, dec = 0) => Number(n || 0).toLocaleString('en-GB', { maximumFractionDigits: dec, useGrouping: 'always' });
 
 function campoHTML(c) {
   const id = 'f-' + c.nombre;
@@ -36,10 +36,10 @@ export function abrirFormulario({ titulo, campos, alGuardar, alBorrar }) {
     <h2>${esc(titulo)}</h2>
     ${campos.map(campoHTML).join('')}
     <div class="form-botones">
-      ${alBorrar ? '<button type="button" class="btn peligro" data-x="borrar">Borrar</button>' : ''}
+      ${alBorrar ? '<button type="button" class="btn peligro" data-x="borrar">Delete</button>' : ''}
       <span class="hueco"></span>
-      <button type="button" class="btn" data-x="cancelar">Cancelar</button>
-      <button type="submit" class="btn main">Guardar</button>
+      <button type="button" class="btn" data-x="cancelar">Cancel</button>
+      <button type="submit" class="btn main">Save</button>
     </div></form>`;
   const form = dlg.querySelector('form');
   form.addEventListener('submit', e => {
@@ -61,7 +61,7 @@ export function abrirFormulario({ titulo, campos, alGuardar, alBorrar }) {
   });
   form.querySelector('[data-x=cancelar]').addEventListener('click', () => dlg.close());
   form.querySelector('[data-x=borrar]')?.addEventListener('click', () => {
-    if (confirm('¿Seguro que quieres borrarlo?')) { dlg.close(); alBorrar(); }
+    if (confirm('Are you sure you want to delete it?')) { dlg.close(); alBorrar(); }
   });
   dlg.showModal();
 }
@@ -74,7 +74,7 @@ export function elegir({ titulo, texto = '', opciones }) {
     <h2>${esc(titulo)}</h2>${texto ? `<p class="etiqueta">${esc(texto)}</p>` : ''}
     <div class="elegir-ops">${opciones.map(o => `<button type="submit" class="btn ${o.clase || ''}" value="${esc(o.valor)}">
       <span>${esc(o.texto)}</span>${o.detalle ? `<small>${esc(o.detalle)}</small>` : ''}</button>`).join('')}
-      <button type="submit" class="btn enlace-btn" value="">Cancelar</button></div></form>`;
+      <button type="submit" class="btn enlace-btn" value="">Cancel</button></div></form>`;
   return new Promise(ok => {
     dlg.addEventListener('close', () => ok(dlg.returnValue || null), { once: true });
     dlg.returnValue = '';

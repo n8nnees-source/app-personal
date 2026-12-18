@@ -31,7 +31,7 @@ export async function iniciarSesion(correo, contrasena) {
 }
 
 export async function cerrarSesion() {
-  if (hayPendientes() && !confirm('Hay cambios sin enviar todavía. Si cierras sesión se perderán. ¿Cerrar igualmente?')) return false;
+  if (hayPendientes() && !confirm('Some changes have not been sent yet. If you sign out they will be lost. Sign out anyway?')) return false;
   const prefijo = `app:${uid}:`;
   Object.keys(localStorage).filter(k => k.startsWith(prefijo)).forEach(k => localStorage.removeItem(k));
   await sb.auth.signOut();
@@ -183,12 +183,12 @@ function programarEnvio(ms = 400) {
 // Llama a una función de Supabase (Edge Function) con la sesión actual. Devuelve su JSON, también si es un error.
 // Antes envía lo pendiente, para que la función vea el día tal como está en el móvil.
 export async function llamarFuncion(nombre, cuerpo) {
-  if (!sb) return { error: 'sin_config', mensaje: 'Falta configurar Supabase.' };
-  if (!navigator.onLine) return { error: 'sin_red', mensaje: 'Sin conexión: esto necesita internet.' };
+  if (!sb) return { error: 'sin_config', mensaje: 'Supabase is not set up.' };
+  if (!navigator.onLine) return { error: 'sin_red', mensaje: 'Offline: this needs internet.' };
   for (let i = 0; i < 3 && cola().length; i++) { await enviarCola(); if (cola().length) await new Promise(r => setTimeout(r, 800)); }
   const { data, error } = await sb.functions.invoke(nombre, { body: cuerpo });
   if (!error) return data;
-  try { return await error.context.json(); } catch { return { error: 'red', mensaje: 'No se ha podido llamar a la función. Prueba otra vez.' }; }
+  try { return await error.context.json(); } catch { return { error: 'red', mensaje: 'Could not reach the server. Try again.' }; }
 }
 
 let enviando = false;

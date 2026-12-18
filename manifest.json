@@ -1,8 +1,8 @@
 {
-  "name": "Mi app: día, objetivos y plan",
-  "short_name": "Mi app",
-  "description": "Mi día, objetivos, plan de dieta y entreno, y progreso",
-  "lang": "es",
+  "name": "My app: day, goals and plan",
+  "short_name": "My app",
+  "description": "My day, goals, diet and training plan, and progress",
+  "lang": "en",
   "start_url": "./#hoy",
   "scope": "./",
   "display": "standalone",

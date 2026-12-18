@@ -72,7 +72,7 @@ function revisarLista(
     }
     const h = hora(x.hora);
     const titulo = String(x.titulo ?? "").trim().slice(0, 140);
-    if (!h || !titulo) { errores.push(`«${titulo || id}»: falta la hora (HH:MM) o el título`); continue; }
+    if (!h || !titulo) { errores.push(`"${titulo || id}": missing time (HH:MM) or title`); continue; }
     const fila: Fila = { ...(viejo ?? {}), id, hora: h };
     if (esBloque) {
       fila.titulo = titulo;
@@ -83,7 +83,7 @@ function revisarLista(
     } else {
       const texto = String(x.texto ?? "").trim(), kcal = Number(x.kcal), proteina = Number(x.proteina);
       if (!/\d/.test(texto) || !(kcal > 0) || !(proteina >= 0)) {
-        errores.push(`«${titulo}»: cada comida necesita cantidades exactas en el texto (gramos o unidades), kcal y proteína`);
+        errores.push(`"${titulo}": every meal needs exact quantities in the text (grams or units), kcal and protein`);
         continue;
       }
       Object.assign(fila, { titulo, texto: texto.slice(0, 600), kcal: Math.round(kcal), proteina: Math.round(proteina) });
@@ -161,14 +161,14 @@ export function revisarDia(
     r.cambios.cambiados += movidos.length;
   }
   if (!errores.length) errores.push(...comidasCompletas(antes, r));
-  if (errores.length) return { ...r, ok: false, error: `No guardado. ${errores.join("; ")}.` };
+  if (errores.length) return { ...r, ok: false, error: `Not saved. ${errores.join("; ")}.` };
   const total = r.cambios.anadidos + r.cambios.quitados + r.cambios.cambiados + yaHechos;
   if (!confirmado && (r.cambios.quitados > 0 || total > MAX_CAMBIOS)) {
     return {
       ...r, ok: false,
-      error: `No guardado: son ${total} cambios${r.cambios.quitados ? ` y se quitan ${r.cambios.quitados}` : ""}. ` +
-        "Antes de borrar algo o de cambiar más de 5 cosas, cuéntale al usuario en una o dos líneas qué vas a hacer y pregúntale si lo hago. " +
-        "Cuando diga que sí, repite esta misma llamada.",
+      error: `Not saved: that is ${total} changes${r.cambios.quitados ? ` and ${r.cambios.quitados} removed` : ""}. ` +
+        "Before deleting something or changing more than 5 things, tell the user in one or two lines what you will do and ask them. " +
+        "When they say yes, repeat this same call.",
     };
   }
   return r;
@@ -218,10 +218,10 @@ function comidasCompletas(antes: { bloques: Fila[]; comidas: Fila[]; hechos: Rec
     const v = vB.get(b.id);
     const cambiaTitulo = !v || !igual(b, v, ["titulo"]), cambiaDetalles = !v || !igual(b, v, ["detalles"]);
     if (!cambiaTitulo && !cambiaDetalles) continue;
-    if (v && cambiaTitulo && !cambiaDetalles) errores.push(`«${b.titulo}» (${b.id}): cambia también sus detalles (qué lleva, con cantidades), no dejes los de antes`);
+    if (v && cambiaTitulo && !cambiaDetalles) errores.push(`"${b.titulo}" (${b.id}): also change its details (what it contains, with quantities); do not keep the old ones`);
     const c = comidas.find((x) => x.id === pareja(v?.hora ?? b.hora, antes.comidas)?.id) ?? pareja(b.hora, comidas.filter((x) => !vC.has(x.id)));
-    if (!c) errores.push(`«${b.titulo}» (${b.id}): añade también su comida en «Comidas de hoy» (texto con cantidades, kcal y proteína)`);
-    else if (!comidaCambiada(c)) errores.push(`«${b.titulo}» (${b.id}): cambia también su comida de «Comidas de hoy» (${c.id}): texto con cantidades, kcal y proteína`);
+    if (!c) errores.push(`"${b.titulo}" (${b.id}): also add its entry in comidas ("Meals for today": text with quantities, kcal and protein)`);
+    else if (!comidaCambiada(c)) errores.push(`"${b.titulo}" (${b.id}): also change its entry in comidas (${c.id}): text with quantities, kcal and protein`);
   }
   for (const c of comidas) {
     if (!comidaCambiada(c)) continue;
@@ -232,7 +232,7 @@ function comidasCompletas(antes: { bloques: Fila[]; comidas: Fila[]; hechos: Rec
     })());
     if (!b || antes.hechos[b.id] === true || antes.hechos[b.id] === "saltado") continue;
     const v = vB.get(b.id);
-    if (v && igual(b, v, ["titulo", "detalles"])) errores.push(`la comida «${c.titulo}» (${c.id}) tiene su bloque «${b.titulo}» (${b.id}): cambia también su título y sus detalles`);
+    if (v && igual(b, v, ["titulo", "detalles"])) errores.push(`the meal "${c.titulo}" (${c.id}) has its block "${b.titulo}" (${b.id}): also change its title and details`);
   }
   return errores;
 }

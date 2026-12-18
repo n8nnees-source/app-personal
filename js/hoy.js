@@ -5,14 +5,14 @@ import { leer, guardar, borrar, crear, marcarHecho, llamarFuncion, sumarAgua } f
 import { hoyISO, sumarDias, diaSemana, lunesDe, minutos, minutosAhora, deISO, MESES, MESES_CORTOS, DIAS, DIAS_PLURAL } from './fechas.js';
 import { esc, nuevoId, num, abrirFormulario } from './ui.js';
 import { entrada, entradaCentro, ajustarTitulo, sinMovimiento } from './movimiento.js';
-import { conHorasDeRezo, normalizar, loImportante, planes, aHora, sinTildes, paraGanar, nombreCasilla, esBloqueDeGym, rutinaDeBloque, hayGimnasio } from './resumen.js';
+import { conHorasDeRezo, normalizar, loImportante, planes, aHora, sinTildes, paraGanar, nombreCasilla, esBloqueDeGym, rutinaDeBloque, hayGimnasio, metaPasos } from './resumen.js';
 import { enCurso as entrenoEnCurso } from './gimnasio.js';
 
-const TIPOS = [['tu', 'tú'], ['estudio', 'estudio'], ['comida', 'comida'], ['rezo', 'rezo'], ['negocio', 'negocio']];
-const RESULTADOS = [['interesado', 'Interesado'], ['otro_dia', 'Llamar otro día'], ['no_coge', 'No lo coge'], ['no', 'No le interesa']];
-const ESTADOS = { pendiente: 'Pendiente', en_curso: 'En curso', hecho: 'Hecho' };
+const TIPOS = [['tu', 'you'], ['estudio', 'study'], ['comida', 'meal'], ['rezo', 'prayer'], ['negocio', 'business']];
+const RESULTADOS = [['interesado', 'Interested'], ['otro_dia', 'Call another day'], ['no_coge', 'No answer'], ['no', 'Not interested']];
+const ESTADOS = { pendiente: 'Pending', en_curso: 'In progress', hecho: 'Done' };
 const SIGUIENTE = { pendiente: 'en_curso', en_curso: 'hecho', hecho: 'pendiente' };
-const INICIALES = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+const INICIALES = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const CLAVE_PAUSA = 'app:pausa';         // la pausa y el descanso solo se recuerdan en este dispositivo
 const CLAVE_DESCANSO = 'app:descanso';
 const CLAVE_ULTIMO = 'app:ultimo-completado';   // para deshacer bien: qué se completó y si se adelantó lo siguiente
@@ -32,7 +32,7 @@ let base = null;                // el día de hoy (cambia a las 5:00)
 let desp = 0;                   // qué día se ve: 0 = hoy, 1 = mañana, -1 = ayer…
 let existe = false;             // si el día que se ve ya tiene su fila en Supabase
 let fecha, dia, foco = '', habitos = [], marcas = {}, llamadas = [], ajustes = {};
-let salud = null;
+let salud = null, saludAyer = null;   // saludAyer solo se lee en hoy: sus pasos salen mientras hoy aún no tiene
 let agua = 0, rutinas = [];      // ml bebidos el día que se ve · rutinas del gimnasio (para saber si hay gimnasio)
 // «Habla con tu app»: lo escrito sobrevive a los repintados; la conversación vive en la tabla chat_mensajes
 let textoChat = '';
@@ -83,7 +83,7 @@ export async function refrescar() {
   const turno = ++leyendo;
   const ds = diaSemana(fecha), lunes = lunesDe(fecha);
   const fSig = sumarDias(fecha, 1);
-  const [filasDia, plantilla, rezos, sem, hab, hd, ll, aj, planSig, evSig, sal, ag, rts] = await Promise.all([
+  const [filasDia, plantilla, rezos, sem, hab, hd, ll, aj, planSig, evSig, sal, ag, rts, salAyer] = await Promise.all([
     leer('dias', { filtro: q => q.eq('fecha', fecha), cache: 'dia:' + fecha }),
     leer('plantillas', { filtro: q => q.eq('dia_semana', ds), cache: 'plantilla:' + ds }),
     leer('rezos', { filtro: q => q.eq('fecha', fecha), cache: 'rezos:' + fecha }),
@@ -97,6 +97,7 @@ export async function refrescar() {
     leer('salud', { filtro: q => q.eq('fecha', fecha), cache: 'salud:' + fecha }),
     leer('agua', { filtro: q => q.eq('fecha', fecha), cache: 'agua:' + fecha }),
     leer('rutinas', { orden: 'orden' }),
+    desp === 0 ? leer('salud', { filtro: q => q.eq('fecha', sumarDias(fecha, -1)), cache: 'salud:' + sumarDias(fecha, -1) }) : [],
   ]);
   if (turno !== leyendo || saliendo) return;   // llegó otra lectura más nueva, o el titular se está yendo
   dia = filasDia.find(d => d.fecha === fecha);
@@ -120,6 +121,7 @@ export async function refrescar() {
   llamadas = ll;
   ajustes = aj[0]?.datos ?? {};
   salud = sal.find(s => s.fecha === fecha) ?? null;
+  saludAyer = salAyer.find(s => s.fecha === sumarDias(fecha, -1)) ?? null;
   agua = Number(ag.find(a => a.fecha === fecha)?.ml ?? 0);
   rutinas = rts;
   siguiente = { fecha: fSig, plan: planSig[fSig], eventos: evSig.filter(e => e.tipo !== 'cancelado') };
@@ -166,25 +168,25 @@ function infoDe(i) {
 }
 const infoAhora = () => { const i = indiceAhora(); return i >= 0 ? infoDe(i) : null; };
 
-// «mañana», «ayer», «el viernes 19»
+// «tomorrow», «yesterday», «Friday 19»
 function nombreDia(d = desp) {
-  if (d === 0) return 'hoy';
-  if (d === 1) return 'mañana';
-  if (d === -1) return 'ayer';
+  if (d === 0) return 'today';
+  if (d === 1) return 'tomorrow';
+  if (d === -1) return 'yesterday';
   const f = sumarDias(base, d);
-  return `el ${DIAS[diaSemana(f) - 1]} ${deISO(f).getDate()}`;
+  return `${DIAS[diaSemana(f) - 1]} ${deISO(f).getDate()}`;
 }
 const mayus = s => s.charAt(0).toUpperCase() + s.slice(1);
-const deDia = () => nombreDia().startsWith('el ') ? 'del ' + nombreDia().slice(3) : 'de ' + nombreDia();   // «de hoy», «del viernes 19»
+const deDia = () => 'for ' + nombreDia();   // «for today», «for Friday 19»
 
 function textoEstado(a) {
-  if (!a) return 'Hoy';
-  if (desp > 0) return `${mayus(nombreDia())} · a las ${esc(a.b.hora)}`;
-  if (desp < 0) return `${mayus(nombreDia())} · se quedó sin tachar`;
-  if (a.modo === 'antes') return `A continuación · empieza en ${hms(a.restante)}`;
-  if (a.modo === 'fin') return `Pendiente · terminaba a las ${esc(a.finHora)}`;
-  if (a.modo === 'abierto') return 'Ahora';
-  return `Ahora · ${a.pausado ? 'en pausa · ' : ''}quedan ${hms(a.restante)}`;
+  if (!a) return 'Today';
+  if (desp > 0) return `${mayus(nombreDia())} · at ${esc(a.b.hora)}`;
+  if (desp < 0) return `${mayus(nombreDia())} · left unticked`;
+  if (a.modo === 'antes') return `Up next · starts in ${hms(a.restante)}`;
+  if (a.modo === 'fin') return `Pending · was due to end at ${esc(a.finHora)}`;
+  if (a.modo === 'abierto') return 'Now';
+  return `Now · ${a.pausado ? 'paused · ' : ''}${hms(a.restante)} left`;
 }
 
 // ---------- Qué enseña el bloque central ----------
@@ -232,21 +234,21 @@ const siguienteDe = v => Math.floor(posicionCentro(v)) + 1;
 
 const leerUltimo = () => { try { return JSON.parse(localStorage.getItem(CLAVE_ULTIMO)); } catch { return null; } };
 const mmss = s => { s = Math.max(0, Math.floor(s)); return `${dos(Math.floor(s / 60))}:${dos(s % 60)}`; };
-const minutosTexto = s => { const m = Math.floor(s / 60); return `${m} ${m === 1 ? 'minuto' : 'minutos'}`; };
+const minutosTexto = s => { const m = Math.floor(s / 60); return `${m} ${m === 1 ? 'minute' : 'minutes'}`; };
 
 function textoVista(v) {
   switch (v.tipo) {
     case 'ver': {
       const s = segundosDelDia(), ini = empieza(v.b), f = finDe(v.b), fin = f ? minutos(f) * 60 : null;
-      const cuando = desp !== 0 ? `a las ${esc(v.b.hora)}` : s < ini ? `empieza en ${hms(ini - s)}` : fin !== null && s >= fin ? 'ya pasó' : 'es ahora';
-      return `Viendo · ${cuando}${saltado(v.b.id) ? ' · no lo vas a hacer' : resuelto(v.b.id) ? ' · hecho' : ''}`;
+      const cuando = desp !== 0 ? `at ${esc(v.b.hora)}` : s < ini ? `starts in ${hms(ini - s)}` : fin !== null && s >= fin ? 'already passed' : 'happening now';
+      return `Viewing · ${cuando}${saltado(v.b.id) ? ' · not doing it' : resuelto(v.b.id) ? ' · done' : ''}`;
     }
     case 'bloque': return textoEstado(v.a);
-    case 'libre': return `Hecho · lo siguiente a las ${v.sig.hora}`;
-    case 'descanso': return `Descanso · quedan ${hms(v.falta)}`;
-    case 'proximo': return `Lo siguiente · empieza en ${mmss(v.falta)}`;
-    case 'fin': return desp === 0 ? 'Hecho · era lo último de hoy' : `${mayus(nombreDia())} · todo tachado`;
-    default: return 'Hoy';
+    case 'libre': return `Done · next up at ${v.sig.hora}`;
+    case 'descanso': return `Break · ${hms(v.falta)} left`;
+    case 'proximo': return `Up next · starts in ${mmss(v.falta)}`;
+    case 'fin': return desp === 0 ? 'Done · that was the last thing today' : `${mayus(nombreDia())} · all ticked`;
+    default: return 'Today';
   }
 }
 
@@ -321,24 +323,39 @@ function pintar() {
 // ----- ‹ jueves 17 de diciembre › para cambiar de día -----
 function navDia() {
   const d = deISO(fecha);
-  const texto = `${mayus(DIAS[diaSemana(fecha) - 1])} ${d.getDate()} de ${MESES[d.getMonth()]}`;
-  return `<nav class="dia-nav ap" aria-label="Cambiar de día">
-    <button type="button" class="flecha flecha-mini" data-acc="dia" data-d="-1" aria-label="Día anterior">${FLECHA_IZQ}</button>
-    <p class="dia-nav-t"><span>${esc(texto)}</span>${desp ? `<span class="etiqueta">${esc(nombreDia())}</span>` : ''}</p>
-    <button type="button" class="flecha flecha-mini" data-acc="dia" data-d="1" aria-label="Día siguiente">${FLECHA_DER}</button>
-    ${desp ? '<button type="button" class="boton peq" data-acc="dia" data-d="0">Hoy</button>' : ''}
+  const texto = `${mayus(DIAS[diaSemana(fecha) - 1])} ${d.getDate()} ${MESES[d.getMonth()]}`;
+  return `<nav class="dia-nav ap" aria-label="Change day">
+    <button type="button" class="flecha flecha-mini" data-acc="dia" data-d="-1" aria-label="Previous day">${FLECHA_IZQ}</button>
+    <p class="dia-nav-t"><span>${esc(texto)}</span>${Math.abs(desp) === 1 ? `<span class="etiqueta">${esc(nombreDia())}</span>` : ''}</p>
+    <button type="button" class="flecha flecha-mini" data-acc="dia" data-d="1" aria-label="Next day">${FLECHA_DER}</button>
+    ${desp ? '<button type="button" class="boton peq" data-acc="dia" data-d="0">Today</button>' : ''}
     ${chipSueno()}
-  </nav>`;
+  </nav>${pasosDia()}`;
 }
 
 // ----- Tipo de día según el sueño: ligero (menos de 6 h), normal (6 a 7 h) o completo (7 h o más) -----
 const horasTexto = h => { const m = Math.round(Number(h) * 60); return `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}`; };
 export const tipoDia = h => h == null ? null : Number(h) < 6 ? 'ligero' : Number(h) < 7 ? 'normal' : 'completo';
+const NOMBRE_SUENO = { ligero: 'Light', normal: 'Normal', completo: 'Full' };
 function chipSueno() {
   const t = tipoDia(salud?.horas_sueno);
   if (!t) return '';
-  const fases = [['profundo', 'profundo'], ['ligero', 'ligero'], ['rem', 'REM']].filter(([k]) => salud[k] != null).map(([k, n]) => `${horasTexto(salud[k])} ${n}`).join(' · ');
-  return `<button type="button" class="chip-dia dia-${t}" data-acc="sueno" aria-label="Día ${t}: has dormido ${horasTexto(salud.horas_sueno)}${fases ? '. ' + fases : ''}">Día ${t} · ${horasTexto(salud.horas_sueno)} de sueño</button>`;
+  const fases = [['profundo', 'deep'], ['ligero', 'light'], ['rem', 'REM']].filter(([k]) => salud[k] != null).map(([k, n]) => `${horasTexto(salud[k])} ${n}`).join(' · ');
+  return `<button type="button" class="chip-dia dia-${t}" data-acc="sueno" aria-label="${NOMBRE_SUENO[t]} day: you slept ${horasTexto(salud.horas_sueno)}${fases ? '. ' + fases : ''}">${NOMBRE_SUENO[t]} day · ${horasTexto(salud.horas_sueno)} of sleep</button>`;
+}
+
+// ----- Pasos del día con su barra hacia la meta. Si hoy aún no hay (los manda el atajo del iPhone), los de ayer con su etiqueta -----
+function pasosDia() {
+  const deAyer = desp === 0 && !salud?.pasos && saludAyer?.pasos != null;
+  const n = deAyer ? saludAyer.pasos : salud?.pasos;
+  if (n == null) return '';
+  const meta = metaPasos(ajustes), p = Math.min(1, n / meta);
+  return `<section class="pasos ap${deAyer ? ' de-ayer' : ''}" aria-label="Steps${deAyer ? ' yesterday' : ''}">
+    <p class="pasos-n"><span data-contar="${n}" data-miles>${num(n)}</span></p>
+    <p class="etiqueta">${deAyer ? '<span class="pasos-ayer">yesterday</span> ' : ''}steps</p>
+    <p class="etiqueta pasos-meta">${n >= meta ? '<span class="cereza">✓</span> ' : ''}target ${num(meta)}</p>
+    <div class="barra" role="progressbar" aria-label="Steps towards the target" aria-valuemin="0" aria-valuemax="${meta}" aria-valuenow="${Math.min(n, meta)}"><i style="--p:${p.toFixed(3)}"></i></div>
+  </section>`;
 }
 
 // ----- Centro: lo de ahora en grande y las 4 cifras -----
@@ -348,14 +365,14 @@ function cifra(area, valor, resto, etiqueta) {
     <p class="etiqueta">${etiqueta}</p></div>`;
 }
 
-// «de 11:15 a 13:45» con el primer detalle delante, si lo hay
+// «from 11:15 to 13:45» con el primer detalle delante, si lo hay
 function fraseBloque(b, finHora, empieza) {
-  const rango = empieza ? `empieza a las ${b.hora}` : finHora ? `de ${b.hora} a ${finHora}` : `desde las ${b.hora}`;
+  const rango = empieza ? `starts at ${b.hora}` : finHora ? `from ${b.hora} to ${finHora}` : `from ${b.hora}`;
   const det = b.detalles[0];
   return det ? `${esc(det)}, ${esc(rango)}.` : `${esc(rango.charAt(0).toUpperCase() + rango.slice(1))}.`;
 }
 const finDe = b => b.hasta || dia.bloques[dia.bloques.indexOf(b) + 1]?.hora || null;
-const botonCompletar = (b, h) => { const hecho = h === true; return  `<button type="button" class="boton principal-b" data-acc="hecho" data-id="${esc(b.id)}" aria-pressed="${!!hecho}">${hecho ? 'Completado · deshacer' : 'Completar bloque'}</button>`; };
+const botonCompletar = (b, h) => { const hecho = h === true; return  `<button type="button" class="boton principal-b" data-acc="hecho" data-id="${esc(b.id)}" aria-pressed="${!!hecho}">${hecho ? 'Completed · undo' : 'Complete block'}</button>`; };
 
 function centro(v) {
   const nh = habitos.length, mh = marcadasEn(fecha), bs = dia.bloques;
@@ -367,32 +384,32 @@ function centro(v) {
   const idSaltar = idCentro(v);
   const adelantar = () => {
     const fija = horaFija(sig);
-    if (fija) nota = `<p class="etiqueta nota-fija">«${esc(sig.titulo)}» tiene hora fija: no se puede adelantar.</p>`;
-    return `<button type="button" class="boton principal-b" data-acc="adelantar" ${fija ? 'disabled' : ''}>Empezar lo siguiente ya</button>`;
+    if (fija) nota = `<p class="etiqueta nota-fija">"${esc(sig.titulo)}" has a fixed time: it cannot be moved earlier.</p>`;
+    return `<button type="button" class="boton principal-b" data-acc="adelantar" ${fija ? 'disabled' : ''}>Start the next one now</button>`;
   };
   switch (v.tipo) {
     case 'vacio':
-      titulo = 'Día sin bloques';
-      frase = `Aún no hay nada para ${esc(nombreDia())}: añade un bloque en «Tu día» o pídele a Claude que te escriba el día.`;
-      botones = '<button type="button" class="boton principal-b" data-acc="nuevo-bloque">Añadir bloque</button>';
+      titulo = 'No blocks';
+      frase = `Nothing planned for ${esc(nombreDia())} yet: add a block in "Your day" or ask Claude to write the day for you.`;
+      botones = '<button type="button" class="boton principal-b" data-acc="nuevo-bloque">Add block</button>';
       break;
     case 'bloque': {
       const hecho = dia.hechos[a.b.id];
       titulo = a.b.titulo;
       frase = fraseBloque(a.b, a.finHora, a.modo === 'antes');
       botones = `${botonCompletar(a.b, hecho)}
-        ${desp === 0 ? `<button type="button" class="boton" data-acc="pausar" ${a.modo === 'en' && !hecho ? '' : 'disabled'}>${a.pausado ? 'Reanudar' : 'Pausar'}</button>` : ''}`;
+        ${desp === 0 ? `<button type="button" class="boton" data-acc="pausar" ${a.modo === 'en' && !hecho ? '' : 'disabled'}>${a.pausado ? 'Resume' : 'Pause'}</button>` : ''}`;
       break;
     }
     case 'libre':
-      titulo = 'Hecho';
-      frase = `Te sobran <span id="sobran">${minutosTexto(v.falta)}</span>. Lo siguiente: ${esc(sig.titulo)} a las ${esc(sig.hora)}.`;
-      botones = `${adelantar()}<button type="button" class="boton" data-acc="descanso">Descanso hasta las ${esc(sig.hora)}</button>`;
+      titulo = 'Done';
+      frase = `You have <span id="sobran">${minutosTexto(v.falta)}</span> to spare. Next: ${esc(sig.titulo)} at ${esc(sig.hora)}.`;
+      botones = `${adelantar()}<button type="button" class="boton" data-acc="descanso">Break until ${esc(sig.hora)}</button>`;
       break;
     case 'descanso':
-      titulo = 'Descanso';
-      frase = `Luego: ${esc(sig.titulo)} a las ${esc(sig.hora)}.`;
-      botones = `${adelantar()}<button type="button" class="boton" data-acc="fin-descanso">Terminar el descanso</button>`;
+      titulo = 'Break';
+      frase = `Then: ${esc(sig.titulo)} at ${esc(sig.hora)}.`;
+      botones = `${adelantar()}<button type="button" class="boton" data-acc="fin-descanso">End the break</button>`;
       break;
     case 'proximo':
       titulo = sig.titulo;
@@ -402,36 +419,36 @@ function centro(v) {
     case 'ver': {
       titulo = v.b.titulo;
       frase = fraseBloque(v.b, finDe(v.b), false);
-      botones = `${botonCompletar(v.b, dia.hechos[v.b.id])}<button type="button" class="boton" data-acc="volver">Volver a ahora</button>`;
+      botones = `${botonCompletar(v.b, dia.hechos[v.b.id])}<button type="button" class="boton" data-acc="volver">Back to now</button>`;
       break;
     }
     case 'fin':
-      titulo = 'Hecho';
-      frase = 'Era lo último de hoy.';
-      botones = '<button type="button" class="boton" data-acc="nuevo-bloque">Añadir bloque</button>';
+      titulo = 'Done';
+      frase = 'That was the last thing today.';
+      botones = '<button type="button" class="boton" data-acc="nuevo-bloque">Add block</button>';
       break;
   }
   titulo = titulo.replace(/[.\s]+$/, '');
   const letras = Array.from(titulo).map((c, i) => c === ' ' ? ' ' : `<span class="letra" style="--l:${i}">${esc(c)}</span>`).join('');
-  return `<section class="centro" aria-label="Ahora">
+  return `<section class="centro" aria-label="Now">
     <div class="foco-centro ap" style="grid-area:centro">
       <p class="estado-ahora"><span class="punto" aria-hidden="true"></span><span id="cuenta">${textoVista(v)}</span></p>
       <div class="titulo-fila">
-        ${v.tipo === 'vacio' ? '' : `<button type="button" class="flecha flecha-mini" data-acc="mirar" data-i="${anteriorDe(v)}" aria-label="Bloque anterior" ${anteriorDe(v) < 0 ? 'disabled' : ''}>${FLECHA_IZQ}</button>`}
+        ${v.tipo === 'vacio' ? '' : `<button type="button" class="flecha flecha-mini" data-acc="mirar" data-i="${anteriorDe(v)}" aria-label="Previous block" ${anteriorDe(v) < 0 ? 'disabled' : ''}>${FLECHA_IZQ}</button>`}
         <h1 class="titulo-ahora" aria-label="${esc(titulo)}"><span class="titulo-texto" aria-hidden="true">${letras}<span class="letra punto-final" style="--l:${Array.from(titulo).length}">.</span></span></h1>
-        ${v.tipo === 'vacio' ? '' : `<button type="button" class="flecha flecha-mini" data-acc="mirar" data-i="${siguienteDe(v)}" aria-label="Bloque siguiente" ${siguienteDe(v) >= dia.bloques.length ? 'disabled' : ''}>${FLECHA_DER}</button>`}
+        ${v.tipo === 'vacio' ? '' : `<button type="button" class="flecha flecha-mini" data-acc="mirar" data-i="${siguienteDe(v)}" aria-label="Next block" ${siguienteDe(v) >= dia.bloques.length ? 'disabled' : ''}>${FLECHA_DER}</button>`}
       </div>
       <span class="linea" aria-hidden="true"></span>
       <p class="entradilla">${frase}</p>
       <div class="botones">${botones}</div>
       ${enlaceGym(v)}
-      ${idSaltar ? `<button type="button" class="enlace saltar" data-acc="saltar" data-id="${esc(idSaltar)}">${saltado(idSaltar) ? 'Al final sí lo voy a hacer' : 'No lo voy a hacer'}</button>` : ''}
+      ${idSaltar ? `<button type="button" class="enlace saltar" data-acc="saltar" data-id="${esc(idSaltar)}">${saltado(idSaltar) ? 'I will do it after all' : 'I am not doing it'}</button>` : ''}
       ${nota}
     </div>
-    ${cifra('c1', mh, '/' + nh, 'casillas hechas')}
-    ${cifra('c2', pct, '%', 'del día')}
-    ${cifra('c3', r, '', r === 1 ? 'día de racha' : 'días de racha')}
-    ${cifra('c4', llamadasSemana(), '/' + meta, 'llamadas esta semana')}
+    ${cifra('c1', mh, '/' + nh, 'checkboxes done')}
+    ${cifra('c2', pct, '%', 'of the day')}
+    ${cifra('c3', r, '', 'day streak')}
+    ${cifra('c4', llamadasSemana(), '/' + meta, 'calls this week')}
   </section>`;
 }
 
@@ -441,33 +458,33 @@ function tuDia(a) {
   const filas = bs.map((b, i) => {
     const hecho = dia.hechos[b.id] === true, sal = saltado(b.id), actual = a && i === a.idx && a.modo !== 'antes';
     const det = b.detalles.length || b.motivo
-      ? `<details data-det="${esc(b.id)}"${abiertos.has(b.id) ? ' open' : ''}><summary>Detalles</summary>
+      ? `<details data-det="${esc(b.id)}"${abiertos.has(b.id) ? ' open' : ''}><summary>Details</summary>
           ${b.detalles.length ? `<ul>${b.detalles.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}${b.motivo ? `<p class="motivo">${esc(b.motivo)}</p>` : ''}</details>` : '';
     return `<li class="bl${hecho ? ' hecho' : ''}${hecho && b.id === recienMarcada ? ' recien' : ''}${sal ? ' saltado' : ''}${actual ? ' actual' : ''}${b.id === verId ? ' viendo' : ''}">
       <div class="bl-fila">
-        <button type="button" class="bl-check" data-acc="hecho" data-id="${esc(b.id)}" aria-pressed="${hecho}" aria-label="${hecho ? 'Desmarcar' : 'Marcar como hecho'}: ${esc(b.titulo)}"><span class="bl-c">${CHECK}</span></button>
-        <button type="button" class="bl-tick" data-acc="ver" data-id="${esc(b.id)}" aria-label="Ver en el centro: ${esc(b.titulo)}">
-          <span class="bl-h">${esc(b.hora)}</span><span class="bl-t">${esc(b.titulo)}${sal ? '<span class="bl-s"> · no lo vas a hacer</span>' : ''}</span>
+        <button type="button" class="bl-check" data-acc="hecho" data-id="${esc(b.id)}" aria-pressed="${hecho}" aria-label="${hecho ? 'Unmark' : 'Mark as done'}: ${esc(b.titulo)}"><span class="bl-c">${CHECK}</span></button>
+        <button type="button" class="bl-tick" data-acc="ver" data-id="${esc(b.id)}" aria-label="Show in the centre: ${esc(b.titulo)}">
+          <span class="bl-h">${esc(b.hora)}</span><span class="bl-t">${esc(b.titulo)}${sal ? '<span class="bl-s"> · not doing it</span>' : ''}</span>
         </button>
-        ${botonEditar('editar-bloque', `data-id="${esc(b.id)}"`, 'Editar ' + b.titulo)}
+        ${botonEditar('editar-bloque', `data-id="${esc(b.id)}"`, 'Edit ' + b.titulo)}
       </div>
       ${actual && a.p !== null ? `<div class="barra" aria-hidden="true"><i style="--p:${a.p.toFixed(4)}"></i></div>` : ''}
       ${det}
     </li>`;
   }).join('');
-  return `<aside class="tarjeta tu-dia ap" aria-label="Tu día">
-    <div class="tarjeta-cab"><h2>Tu día</h2><span class="etiqueta">${bs.filter(b => dia.hechos[b.id] === true).length} de ${bs.filter(b => !saltado(b.id)).length}</span></div>
-    ${bs.length ? `<ol class="bloques">${filas}</ol>` : `<p class="vacio">Aún no hay bloques. Añade uno, guarda una plantilla para los ${esc(nombreDias)} o pídele a Claude que te escriba el día.</p>`}
+  return `<aside class="tarjeta tu-dia ap" aria-label="Your day">
+    <div class="tarjeta-cab"><h2>Your day</h2><span class="etiqueta">${bs.filter(b => dia.hechos[b.id] === true).length} of ${bs.filter(b => !saltado(b.id)).length}</span></div>
+    ${bs.length ? `<ol class="bloques">${filas}</ol>` : `<p class="vacio">No blocks yet. Add one, save a template for ${esc(nombreDias)} or ask Claude to write the day for you.</p>`}
     <div class="acciones">
-      <button type="button" class="boton peq" data-acc="nuevo-bloque">Añadir bloque</button>
-      ${bs.length ? `<button type="button" class="enlace" data-acc="guardar-plantilla">Usar como plantilla de los ${esc(nombreDias)}</button>
-      <button type="button" class="enlace" data-acc="desmarcar">Desmarcar todo</button>` : ''}
+      <button type="button" class="boton peq" data-acc="nuevo-bloque">Add block</button>
+      ${bs.length ? `<button type="button" class="enlace" data-acc="guardar-plantilla">Use as the template for ${esc(nombreDias)}</button>
+      <button type="button" class="enlace" data-acc="desmarcar">Unmark all</button>` : ''}
     </div>
   </aside>`;
 }
 
 // ----- Mañana: el primer bloque del día siguiente y luego solo lo importante (más sus eventos) -----
-const NOMBRE_EVENTO = { examen: 'Examen', entrega: 'Entrega', cita: 'Cita', otro: 'Evento' };
+const NOMBRE_EVENTO = { examen: 'Exam', entrega: 'Deadline', cita: 'Appointment', otro: 'Event' };
 function tarjetaManana() {
   if (!siguiente?.plan) return '';
   const { plan, eventos, fecha: f } = siguiente, d = deISO(f);
@@ -476,13 +493,13 @@ function tarjetaManana() {
       .map(b => ({ orden: minutos(b.hora), html: `<span class="bl-h">${esc(b.hora)}</span><span class="res-t">${esc(b.titulo)}</span>` })),
     ...eventos.map(e => {
       const h = e.hora ? String(e.hora).slice(0, 5) : null;
-      return { orden: h ? minutos(h) : -1, html: `<span class="bl-h">${h ? esc(h) : 'día'}</span><span class="res-t">${esc(e.titulo)}</span><span class="tipo-pill t-${esc(e.tipo)}">${NOMBRE_EVENTO[e.tipo] || 'Evento'}</span>` };
+      return { orden: h ? minutos(h) : -1, html: `<span class="bl-h">${h ? esc(h) : 'all day'}</span><span class="res-t">${esc(e.titulo)}</span><span class="tipo-pill t-${esc(e.tipo)}">${NOMBRE_EVENTO[e.tipo] || 'Event'}</span>` };
     }),
   ].sort((a, b) => a.orden - b.orden);
-  return `<section class="tarjeta ap manana" aria-label="Resumen del día siguiente">
-    <div class="tarjeta-cab"><h2>${esc(mayus(nombreDia(desp + 1)))}</h2><span class="etiqueta">${DIAS[diaSemana(f) - 1]} ${d.getDate()}${plan.existe ? '' : ' · según la plantilla'}</span></div>
-    ${filas.length ? `<ol class="resumen">${filas.map(x => `<li>${x.html}</li>`).join('')}</ol>` : '<p class="vacio">Aún no hay nada.</p>'}
-    <div class="acciones"><button type="button" class="boton peq" data-acc="dia" data-d="1">Ver ${desp === 0 ? 'mañana' : 'ese día'} entero</button></div>
+  return `<section class="tarjeta ap manana" aria-label="Summary of the next day">
+    <div class="tarjeta-cab"><h2>${esc(mayus(nombreDia(desp + 1)))}</h2><span class="etiqueta">${DIAS[diaSemana(f) - 1]} ${d.getDate()}${plan.existe ? '' : ' · from the template'}</span></div>
+    ${filas.length ? `<ol class="resumen">${filas.map(x => `<li>${x.html}</li>`).join('')}</ol>` : '<p class="vacio">Nothing yet.</p>'}
+    <div class="acciones"><button type="button" class="boton peq" data-acc="dia" data-d="1">See ${desp === 0 ? 'tomorrow' : 'that day'} in full</button></div>
   </section>`;
 }
 
@@ -518,18 +535,18 @@ async function cargarChat() {
 function tarjetaChat() {
   const msgs = chat.mensajes.map(m => `<li class="chat-m ${m.rol === 'usuario' ? 'yo' : 'app'}${m.error ? ' error' : ''}${m.recien ? ' recien' : ''}">
       <p>${esc(m.texto)}</p>${propuestaHTML(m)}${m.hecho?.length ? `<small class="chat-hecho">${m.hecho.map(h => '✓ ' + esc(h)).join('<br>')}</small>` : ''}</li>`).join('');
-  return `<section class="tarjeta ap chat" aria-label="Habla con tu app">
-    <div class="tarjeta-cab"><h2>Habla con tu app</h2>
-      ${chat.mensajes.length ? '<button type="button" class="enlace" data-acc="chat-nueva">Nueva conversación</button>' : ''}</div>
+  return `<section class="tarjeta ap chat" aria-label="Talk to your app">
+    <div class="tarjeta-cab"><h2>Talk to your app</h2>
+      ${chat.mensajes.length ? '<button type="button" class="enlace" data-acc="chat-nueva">New conversation</button>' : ''}</div>
     ${chat.mensajes.length || chat.pensando ? `<ol class="chat-lista" aria-live="polite">${msgs}
-      ${chat.pensando ? '<li class="chat-m app pensando"><p>Pensando…</p></li>' : ''}</ol>`
-      : '<p class="etiqueta chat-vacio">Pídele lo que quieras: «he comido tortilla de 4 huevos», «mueve el gimnasio a las 21:00», «añade examen de redes el martes a las 9:00», «¿qué me toca ahora?»</p>'}
+      ${chat.pensando ? '<li class="chat-m app pensando"><p>Thinking…</p></li>' : ''}</ol>`
+      : '<p class="etiqueta chat-vacio">Ask for anything: "I ate a 4-egg omelette", "move the gym to 21:00", "add a networking exam on Tuesday at 9:00", "what\'s next?"</p>'}
     <form class="chat-form" data-form="chat">
-      <label class="campo"><textarea name="chat" aria-label="Mensaje para tu app" rows="2" maxlength="2000"
-        placeholder="He comido tortilla de 4 huevos…" ${chat.pensando ? 'disabled' : ''}>${esc(textoChat)}</textarea></label>
-      <button type="submit" class="boton peq" ${chat.pensando ? 'disabled' : ''}>Enviar</button>
+      <label class="campo"><textarea name="chat" aria-label="Message for your app" rows="2" maxlength="2000"
+        placeholder="I ate a 4-egg omelette…" ${chat.pensando ? 'disabled' : ''}>${esc(textoChat)}</textarea></label>
+      <button type="submit" class="boton peq" ${chat.pensando ? 'disabled' : ''}>Send</button>
     </form>
-    <p class="etiqueta chat-gasto">${chat.gasto == null ? '' : `Gasto del mes ≈ ${num(chat.gasto, 3)} $ · `}Claude Haiku 5.5</p>
+    <p class="etiqueta chat-gasto">${chat.gasto == null ? '' : `This month's spend ≈ $${num(chat.gasto, 3)} · `}Claude Haiku 5.5</p>
   </section>`;
 }
 
@@ -539,9 +556,9 @@ function propuestaHTML(m) {
   if (!lineas?.length) return '';
   const pend = m.estado === 'pendiente', ocupado = m.aplicando || chat.pensando;
   const pie = pend
-    ? `<div class="chat-acc"><button type="button" class="boton peq principal-b" data-acc="chat-aplicar" data-id="${m.id}" ${ocupado ? 'disabled' : ''}>${m.aplicando ? 'Aplicando…' : 'Aplicar'}</button>
-        <button type="button" class="boton peq" data-acc="chat-cancelar" data-id="${m.id}" ${ocupado ? 'disabled' : ''}>Cancelar</button></div>`
-    : `<small class="chat-estado ${m.estado || ''}">${{ aplicada: '✓ Aplicado', cancelada: 'Cancelado: no se ha guardado nada', fallida: 'No se ha podido aplicar' }[m.estado] || ''}</small>`;
+    ? `<div class="chat-acc"><button type="button" class="boton peq principal-b" data-acc="chat-aplicar" data-id="${m.id}" ${ocupado ? 'disabled' : ''}>${m.aplicando ? 'Applying…' : 'Apply'}</button>
+        <button type="button" class="boton peq" data-acc="chat-cancelar" data-id="${m.id}" ${ocupado ? 'disabled' : ''}>Cancel</button></div>`
+    : `<small class="chat-estado ${m.estado || ''}">${{ aplicada: '✓ Applied', cancelada: 'Cancelled: nothing was saved', fallida: 'Could not apply' }[m.estado] || ''}</small>`;
   return `<ul class="chat-prop${pend ? '' : ' cerrada'}">${lineas.map(l => `<li>${esc(l)}</li>`).join('')}</ul>${pie}`;
 }
 
@@ -572,10 +589,10 @@ async function enviarChat() {
   // La hora de ahora y el día que estás viendo (hoy, mañana o el que sea)
   const r = await llamarFuncion('asistente', { mensaje: m, fecha, hoy: hoyISO(), ahora: aHora(minutosAhora()), conversacion: chat.conv });
   chat.pensando = false;
-  const textos = { falta_clave: 'Falta la clave de Claude. Añade el secreto ANTHROPIC_API_KEY en Supabase (Edge Functions › Secrets).' };
+  const textos = { falta_clave: 'The Claude key is missing. Add the ANTHROPIC_API_KEY secret in Supabase (Edge Functions › Secrets).' };
   chat.mensajes.push(r?.ok
     ? { id: r.id, rol: 'asistente', texto: r.texto, propuesta: r.propuesta, estado: r.estado, recien: true }
-    : { rol: 'asistente', texto: textos[r?.error] || r?.mensaje || 'No ha salido bien. Prueba otra vez.', hecho: r?.hecho, error: true, recien: true });
+    : { rol: 'asistente', texto: textos[r?.error] || r?.mensaje || 'That did not work. Try again.', hecho: r?.hecho, error: true, recien: true });
   if (typeof r?.gasto_mes === 'number') chat.gasto = r.gasto_mes;
   pintar();
 }
@@ -593,7 +610,7 @@ function enlaceGym(v) {
   const curso = entrenoEnCurso();
   if (!curso && !(b && esBloqueDeGym(b, rutinas))) return '';
   const r = b ? rutinaDeBloque(b, rutinas) : null;
-  return `<button type="button" class="boton gym-entrar" data-acc="gym" data-id="${esc(r?.id ?? '')}">${curso ? `Seguir con el entreno de ${esc(curso.nombre)}` : r ? `Empezar entreno de ${esc(r.nombre)}` : 'Empezar entreno'}</button>`;
+  return `<button type="button" class="boton gym-entrar" data-acc="gym" data-id="${esc(r?.id ?? '')}">${curso ? `Continue the ${esc(curso.nombre)} workout` : r ? `Start the ${esc(r.nombre)} workout` : 'Start workout'}</button>`;
 }
 
 // ----- Agua: +250 / +500 ml y deshacer. La casilla del agua se tacha sola al llegar a la meta del día -----
@@ -604,14 +621,14 @@ const litros = ml => num(ml / 1000, 2);
 function tarjetaAgua() {
   if (desp > 0) return '';
   const meta = metaAgua(), p = Math.min(1, agua / meta), gym = hayGimnasio(dia.bloques, rutinas);
-  return `<section class="tarjeta ap agua" aria-label="Agua">
-    <div class="tarjeta-cab"><h2>Agua</h2><span class="etiqueta">meta ${litros(meta)} L${gym ? ' · hay gimnasio' : ''}</span></div>
-    <p class="agua-cifra"><span class="agua-l">${litros(agua)}</span><span class="agua-de"> / ${litros(meta)} L</span>${agua >= meta ? ' <span class="etiqueta cereza">conseguido</span>' : ''}</p>
-    <div class="barra agua-barra" role="progressbar" aria-label="Agua bebida" aria-valuemin="0" aria-valuemax="${meta}" aria-valuenow="${agua}"><i style="--p:${p.toFixed(3)}"></i></div>
+  return `<section class="tarjeta ap agua" aria-label="Water">
+    <div class="tarjeta-cab"><h2>Water</h2><span class="etiqueta">target ${litros(meta)} L${gym ? ' · gym day' : ''}</span></div>
+    <p class="agua-cifra"><span class="agua-l">${litros(agua)}</span><span class="agua-de"> / ${litros(meta)} L</span>${agua >= meta ? ' <span class="etiqueta cereza">reached</span>' : ''}</p>
+    <div class="barra agua-barra" role="progressbar" aria-label="Water drunk" aria-valuemin="0" aria-valuemax="${meta}" aria-valuenow="${agua}"><i style="--p:${p.toFixed(3)}"></i></div>
     <div class="agua-bot">
       <button type="button" class="boton" data-acc="agua" data-ml="250">+250 ml</button>
       <button type="button" class="boton" data-acc="agua" data-ml="500">+500 ml</button>
-      <button type="button" class="enlace" data-acc="agua-deshacer" ${vasos().length ? '' : 'disabled'}>Deshacer</button>
+      <button type="button" class="enlace" data-acc="agua-deshacer" ${vasos().length ? '' : 'disabled'}>Undo</button>
     </div>
   </section>`;
 }
@@ -634,13 +651,13 @@ function cambiarAgua(ml) {
 function tarjetaTres() {
   const filas = [0, 1, 2].map(i => {
     const t = dia.tres[i];
-    if (!t?.texto) return `<li><button type="button" class="tres vacia" data-acc="editar-tres"><span class="tres-n">${i + 1}</span><span class="tres-t">Escribe la ${['primera', 'segunda', 'tercera'][i]}</span></button></li>`;
+    if (!t?.texto) return `<li><button type="button" class="tres vacia" data-acc="editar-tres"><span class="tres-n">${i + 1}</span><span class="tres-t">Write the ${['first', 'second', 'third'][i]}</span></button></li>`;
     const e = estadoDe(t);
-    return `<li><button type="button" class="tres ${e}" data-acc="tres" data-i="${i}" aria-label="${esc(t.texto)}: ${ESTADOS[e]}. Toca para cambiar">
+    return `<li><button type="button" class="tres ${e}" data-acc="tres" data-i="${i}" aria-label="${esc(t.texto)}: ${ESTADOS[e]}. Tap to change">
       <span class="tres-n">${i + 1}</span><span class="tres-t">${esc(t.texto)}</span><span class="tres-e">${ESTADOS[e]}</span></button></li>`;
   }).join('');
   return `<section class="tarjeta ap">
-    <div class="tarjeta-cab"><h2>Las 3 ${esc(deDia())}</h2>${botonEditar('editar-tres', '', 'Editar las 3 de hoy')}</div>
+    <div class="tarjeta-cab"><h2>Top 3 ${esc(deDia())}</h2>${botonEditar('editar-tres', '', 'Edit the top 3')}</div>
     <ol class="lista-tres">${filas}</ol>
   </section>`;
 }
@@ -660,11 +677,11 @@ function tarjetaSemana() {
     return `<circle class="zona" cx="${x(i)}" cy="${y(v)}" r="14"><title>${DIAS[diaSemana(dias[i]) - 1]} ${d.getDate()} ${MESES_CORTOS[d.getMonth()]}: ${v} %</title></circle>`;
   }).join('');
   return `<section class="tarjeta ap">
-    <div class="tarjeta-cab"><h2>Esta semana</h2></div>
-    <button type="button" class="foco-semana${foco ? '' : ' vacio'}" data-acc="editar-foco"><span class="etiqueta">Foco de la semana</span><span class="foco-t">${foco ? esc(foco) : 'Toca para escribirlo'}</span></button>
+    <div class="tarjeta-cab"><h2>This week</h2></div>
+    <button type="button" class="foco-semana${foco ? '' : ' vacio'}" data-acc="editar-foco"><span class="etiqueta">Focus of the week</span><span class="foco-t">${foco ? esc(foco) : 'Tap to write it'}</span></button>
     <p class="cifra-semana"><span data-contar="${media}">${media}</span><span class="tenue">%</span></p>
-    <p class="etiqueta">media de casillas, últimos 7 días</p>
-    <svg class="grafica" viewBox="0 0 ${W} ${H}" role="img" aria-label="Casillas por día: ${vals.join(', ')} por ciento">
+    <p class="etiqueta">checkbox average, last 7 days</p>
+    <svg class="grafica" viewBox="0 0 ${W} ${H}" role="img" aria-label="Checkboxes per day: ${vals.join(', ')} percent">
       <defs><linearGradient id="grad-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--acc)" stop-opacity=".28"/><stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></linearGradient></defs>
       <line class="base" x1="0" y1="${H - abajo}" x2="${W}" y2="${H - abajo}"/>
       <path class="graf-area" d="${area}" fill="url(#grad-area)"/>
@@ -672,26 +689,26 @@ function tarjetaSemana() {
       ${puntos}
       <circle class="graf-punto" cx="${x(6)}" cy="${y(vals[6])}" r="4"/>
     </svg>
-    <div class="dias-graf" aria-hidden="true">${dias.map((f, i) => `<span${i === 6 ? ' class="es-hoy"' : ''}>${i === 6 ? 'hoy' : INICIALES[diaSemana(f) - 1]}</span>`).join('')}</div>
+    <div class="dias-graf" aria-hidden="true">${dias.map((f, i) => `<span${i === 6 ? ' class="es-hoy"' : ''}>${i === 6 ? 'today' : INICIALES[diaSemana(f) - 1]}</span>`).join('')}</div>
   </section>`;
 }
 
 // ----- Casillas del día -----
 function tarjetaCasillas() {
-  if (!habitos.length) return `<section class="tarjeta ap"><h2>Casillas del día</h2><p class="vacio">Aún no hay casillas. Añade la primera (agua, pasos…).</p>
-    <div class="acciones"><button type="button" class="boton peq" data-acc="nuevo-habito">Añadir casilla</button></div></section>`;
+  if (!habitos.length) return `<section class="tarjeta ap"><h2>Daily checkboxes</h2><p class="vacio">No checkboxes yet. Add the first one (water, steps…).</p>
+    <div class="acciones"><button type="button" class="boton peq" data-acc="nuevo-habito">Add checkbox</button></div></section>`;
   const f = hoyISO(verCasillasDe), n = marcadasEn(f), need = necesarias(), r = racha();
   const total = Object.keys(marcas).filter(ganado).length;
   return `<section class="tarjeta ap">
-    <div class="tarjeta-cab"><h2>Casillas del día</h2><span class="etiqueta">racha ${r} ${r === 1 ? 'día' : 'días'} · ${total} ${total === 1 ? 'ganado' : 'ganados'}</span></div>
+    <div class="tarjeta-cab"><h2>Daily checkboxes</h2><span class="etiqueta">streak ${r} ${r === 1 ? 'day' : 'days'} · ${total} won</span></div>
     <div class="fila-entre">
       <div class="seg">
-        <button type="button" data-acc="casillas-de" data-v="0" aria-pressed="${verCasillasDe === 0}">Hoy</button>
-        <button type="button" data-acc="casillas-de" data-v="1" aria-pressed="${verCasillasDe === 1}">Ayer</button>
+        <button type="button" data-acc="casillas-de" data-v="0" aria-pressed="${verCasillasDe === 0}">Today</button>
+        <button type="button" data-acc="casillas-de" data-v="1" aria-pressed="${verCasillasDe === 1}">Yesterday</button>
       </div>
-      <button type="button" class="enlace" data-acc="editar-casillas">${editandoCasillas ? 'Listo' : 'Editar'}</button>
+      <button type="button" class="enlace" data-acc="editar-casillas">${editandoCasillas ? 'Done' : 'Edit'}</button>
     </div>
-    <p class="etiqueta">${n} de ${habitos.length} · ${n >= need ? 'día ganado' : `te faltan ${need - n} para ganar el día`}</p>
+    <p class="etiqueta">${n} of ${habitos.length} · ${n >= need ? 'day won' : `${need - n} more to win the day`}</p>
     <div class="pildoras${editandoCasillas ? ' editando' : ''}">${habitos.map(h => {
       const on = marcas[f]?.[h.id] === true, nombre = esc(nombreHabito(h, f));
       return editandoCasillas
@@ -699,8 +716,8 @@ function tarjetaCasillas() {
         : `<button type="button" class="pildora${on && h.id === recienMarcada ? ' recien' : ''}" data-acc="casilla" data-id="${esc(h.id)}" aria-pressed="${on}">
             <span class="pil-c" aria-hidden="true">${CHECK}<span class="onda"></span></span>${nombre}</button>`;
     }).join('')}</div>
-    ${editandoCasillas ? '<div class="acciones"><button type="button" class="boton peq" data-acc="nuevo-habito">Añadir casilla</button></div>' : ''}
-    <details data-det="calendario"${abiertos.has('calendario') ? ' open' : ''}><summary>Calendario de 5 semanas</summary>${calendario()}</details>
+    ${editandoCasillas ? '<div class="acciones"><button type="button" class="boton peq" data-acc="nuevo-habito">Add checkbox</button></div>' : ''}
+    <details data-det="calendario"${abiertos.has('calendario') ? ' open' : ''}><summary>5-week calendar</summary>${calendario()}</details>
   </section>`;
 }
 
@@ -711,30 +728,30 @@ function calendario() {
     const f = sumarDias(inicio, j), d = deISO(f);
     if (f > hoy) { celdas += '<span class="cd fut"></span>'; continue; }
     const m = marcadasEn(f), cl = ganado(f) ? 'g' : m >= necesarias() - 2 && m > 0 ? 'm' : m > 0 ? 'l' : 'e';
-    celdas += `<span class="cd ${cl}${f === hoy ? ' hoy' : ''}" title="${d.getDate()} ${MESES_CORTOS[d.getMonth()]}: ${m} de ${habitos.length}">${d.getDate()}</span>`;
+    celdas += `<span class="cd ${cl}${f === hoy ? ' hoy' : ''}" title="${d.getDate()} ${MESES_CORTOS[d.getMonth()]}: ${m} of ${habitos.length}">${d.getDate()}</span>`;
   }
   return `<div class="calh">${INICIALES.map(l => `<span>${l}</span>`).join('')}</div>
     <div class="cal">${celdas}</div>
-    <div class="leyenda"><span><i class="g"></i>Ganado</span><span><i class="m"></i>Cerca</span><span><i class="l"></i>Lejos</span></div>`;
+    <div class="leyenda"><span><i class="g"></i>Won</span><span><i class="m"></i>Close</span><span><i class="l"></i>Far</span></div>`;
 }
 
 // ----- Comidas -----
 function tarjetaComidas() {
   const cs = dia.comidas, kcal = cs.reduce((s, c) => s + (Number(c.kcal) || 0), 0), prot = cs.reduce((s, c) => s + (Number(c.proteina) || 0), 0);
   return `<section class="tarjeta ap">
-    <div class="tarjeta-cab"><h2>Comidas ${esc(deDia())}</h2>${cs.length ? `<span class="etiqueta">${num(kcal)} kcal · ${num(prot)} g prot.</span>` : ''}</div>
+    <div class="tarjeta-cab"><h2>Meals ${esc(deDia())}</h2>${cs.length ? `<span class="etiqueta">${num(kcal)} kcal · ${num(prot)} g prot.</span>` : ''}</div>
     ${cs.length ? `<ol class="bloques comidas">${cs.map(c => {
       const hecho = !!dia.hechos[c.id];
       return `<li class="bl${hecho ? ' hecho' : ''}">
         <div class="bl-fila">
           <button type="button" class="bl-tick" data-acc="hecho" data-id="${esc(c.id)}" aria-pressed="${hecho}"><span class="bl-h">${esc(c.hora)}</span><span class="bl-t">${esc(c.titulo)}</span></button>
-          ${botonEditar('editar-comida', `data-id="${esc(c.id)}"`, 'Editar ' + c.titulo)}
+          ${botonEditar('editar-comida', `data-id="${esc(c.id)}"`, 'Edit ' + c.titulo)}
         </div>
         ${c.texto && !hecho ? `<p class="bl-txt">${esc(c.texto)}</p>` : ''}
-        ${(c.kcal || c.proteina) && !hecho ? `<p class="bl-txt tenue">${c.kcal ? num(c.kcal) + ' kcal' : ''}${c.kcal && c.proteina ? ' · ' : ''}${c.proteina ? num(c.proteina) + ' g de proteína' : ''}</p>` : ''}
+        ${(c.kcal || c.proteina) && !hecho ? `<p class="bl-txt tenue">${c.kcal ? num(c.kcal) + ' kcal' : ''}${c.kcal && c.proteina ? ' · ' : ''}${c.proteina ? num(c.proteina) + ' g protein' : ''}</p>` : ''}
       </li>`;
-    }).join('')}</ol>` : `<p class="vacio">Aún no hay comidas para ${esc(nombreDia())}.</p>`}
-    <div class="acciones"><button type="button" class="boton peq" data-acc="nueva-comida">Añadir comida</button></div>
+    }).join('')}</ol>` : `<p class="vacio">No meals for ${esc(nombreDia())} yet.</p>`}
+    <div class="acciones"><button type="button" class="boton peq" data-acc="nueva-comida">Add meal</button></div>
   </section>`;
 }
 
@@ -748,21 +765,21 @@ function tarjetaLlamadas() {
   const meta = ajustes.meta_llamadas || 10, n = llamadasSemana();
   const guion = (ajustes.guion || '').trim(), pendientes = llamadas.filter(l => !l.resultado).length;
   return `<section class="tarjeta ap">
-    <div class="tarjeta-cab"><h2>Llamadas</h2><span class="etiqueta">${n} de ${meta} esta semana</span></div>
+    <div class="tarjeta-cab"><h2>Calls</h2><span class="etiqueta">${n} of ${meta} this week</span></div>
     <div class="barra" aria-hidden="true"><i style="--p:${Math.min(1, n / meta).toFixed(3)}"></i></div>
-    <p class="etiqueta">${llamadas.length ? `${llamadas.length} ${llamadas.length === 1 ? 'empresa' : 'empresas'} en la lista · ${pendientes} sin llamar` : 'Aún no hay empresas en la lista.'}</p>
-    <div class="acciones"><button type="button" class="boton peq" data-acc="ver-empresas" aria-expanded="${verEmpresas}">${verEmpresas ? 'Ocultar empresas' : 'Ver empresas y guion'}</button></div>
+    <p class="etiqueta">${llamadas.length ? `${llamadas.length} ${llamadas.length === 1 ? 'company' : 'companies'} on the list · ${pendientes} not called` : 'No companies on the list yet.'}</p>
+    <div class="acciones"><button type="button" class="boton peq" data-acc="ver-empresas" aria-expanded="${verEmpresas}">${verEmpresas ? 'Hide companies' : 'Show companies and script'}</button></div>
     ${verEmpresas ? `
       ${llamadas.length ? `<ul class="empresas">${llamadas.map(l => `<li>
           <div class="nm"><span>${esc(l.empresa)}</span>
             <span class="nm-der">${l.telefono ? `<a href="tel:${esc(enlaceTel(l.telefono))}">${ICONO_TEL} ${esc(l.telefono)}</a>` : ''}
-            ${botonEditar('editar-empresa', `data-id="${esc(l.id)}"`, 'Editar ' + l.empresa)}</span></div>
+            ${botonEditar('editar-empresa', `data-id="${esc(l.id)}"`, 'Edit ' + l.empresa)}</span></div>
           <div class="seg rs">${RESULTADOS.map(([v, t]) => `<button type="button" data-acc="resultado" data-id="${esc(l.id)}" data-v="${v}" aria-pressed="${l.resultado === v}">${t}</button>`).join('')}</div>
         </li>`).join('')}</ul>` : ''}
-      ${guion ? `<div class="guion"><p class="etiqueta">Qué decir</p>${guion.split('\n').filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
+      ${guion ? `<div class="guion"><p class="etiqueta">What to say</p>${guion.split('\n').filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
       <div class="acciones">
-        <button type="button" class="enlace" data-acc="nueva-empresa">Añadir empresa</button>
-        <button type="button" class="enlace" data-acc="editar-guion">${guion ? 'Editar guion' : 'Escribir guion'}</button>
+        <button type="button" class="enlace" data-acc="nueva-empresa">Add company</button>
+        <button type="button" class="enlace" data-acc="editar-guion">${guion ? 'Edit script' : 'Write script'}</button>
       </div>` : ''}
   </section>`;
 }
@@ -925,8 +942,8 @@ function alHacerClic(e) {
       break;
     }
     case 'sueno': {
-      const f = [['profundo', 'Profundo'], ['ligero', 'Ligero'], ['rem', 'REM']].filter(([k]) => salud?.[k] != null).map(([k, n]) => `${n}: ${horasTexto(salud[k])}`);
-      alert([`Sueño: ${horasTexto(salud.horas_sueno)} (día ${tipoDia(salud.horas_sueno)})`, ...f, salud.pasos != null ? `Pasos: ${num(salud.pasos)}` : '', salud.pulso_reposo ? `Pulso en reposo: ${salud.pulso_reposo}` : ''].filter(Boolean).join('\n'));
+      const f = [['profundo', 'Deep'], ['ligero', 'Light'], ['rem', 'REM']].filter(([k]) => salud?.[k] != null).map(([k, n]) => `${n}: ${horasTexto(salud[k])}`);
+      alert([`Sleep: ${horasTexto(salud.horas_sueno)} (${NOMBRE_SUENO[tipoDia(salud.horas_sueno)].toLowerCase()} day)`, ...f, salud.pasos != null ? `Steps: ${num(salud.pasos)}` : '', salud.pulso_reposo ? `Resting heart rate: ${salud.pulso_reposo}` : ''].filter(Boolean).join('\n'));
       break;
     }
     case 'pausar': alternarPausa(); break;
@@ -966,13 +983,13 @@ function alHacerClic(e) {
     case 'nuevo-bloque': formularioBloque(null); break;
     case 'editar-bloque': formularioBloque(dia.bloques.find(b => b.id === id)); break;
     case 'desmarcar':
-      if (confirm(`¿Desmarcar todos los bloques y comidas de ${nombreDia()}?`)) { Object.keys(dia.hechos).forEach(k => ponerHecho(k, null)); verId = null; pintar(); }
+      if (confirm(`Unmark all blocks and meals for ${nombreDia()}?`)) { Object.keys(dia.hechos).forEach(k => ponerHecho(k, null)); verId = null; pintar(); }
       break;
     case 'guardar-plantilla': {
       const nombre = DIAS[diaSemana(fecha) - 1], plural = DIAS_PLURAL[diaSemana(fecha) - 1];
-      if (!confirm(`¿Guardar el horario y las comidas de hoy como plantilla de todos los ${plural}? Se copiará cada ${nombre} que no tenga ya su día.`)) return;
+      if (!confirm(`Save this day's schedule and meals as the template for all ${plural}? It will be copied to every ${nombre} that does not have its day yet.`)) return;
       guardar('plantillas', { dia_semana: diaSemana(fecha), bloques: dia.bloques, comidas: dia.comidas });
-      alert(`Guardado como plantilla de los ${plural}.`);
+      alert(`Saved as the template for ${plural}.`);
       break;
     }
     case 'nuevo-habito': formularioHabito(null); break;
@@ -991,8 +1008,8 @@ function alHacerClic(e) {
     case 'editar-empresa': formularioEmpresa(llamadas.find(x => x.id === id)); break;
     case 'editar-guion':
       abrirFormulario({
-        titulo: 'Guion de llamadas',
-        campos: [{ nombre: 'guion', etiqueta: 'Qué decir (cada línea, un párrafo)', tipo: 'textarea', filas: 8, valor: ajustes.guion || '' }],
+        titulo: 'Call script',
+        campos: [{ nombre: 'guion', etiqueta: 'What to say (each line is a paragraph)', tipo: 'textarea', filas: 8, valor: ajustes.guion || '' }],
         alGuardar: v => { ajustes = { ...ajustes, guion: v.guion }; guardar('ajustes', { datos: ajustes }); pintar(); },
       });
       break;
@@ -1002,8 +1019,8 @@ function alHacerClic(e) {
 function formularioFoco() {
   const lunes = lunesDe(fecha), d = deISO(lunes);
   abrirFormulario({
-    titulo: 'Foco de la semana',
-    campos: [{ nombre: 'foco', etiqueta: `Lo más importante de la semana del lunes ${d.getDate()} de ${MESES_CORTOS[d.getMonth()]}`, valor: foco }],
+    titulo: 'Focus of the week',
+    campos: [{ nombre: 'foco', etiqueta: `The most important thing for the week of Monday ${d.getDate()} ${MESES_CORTOS[d.getMonth()]}`, valor: foco }],
     alGuardar: v => { foco = v.foco; guardar('semanas', { lunes, foco: v.foco }); pintar(); },
   });
 }
@@ -1011,11 +1028,11 @@ function formularioFoco() {
 function formularioTres() {
   const t = i => dia.tres[i]?.texto || '';
   abrirFormulario({
-    titulo: 'Las 3 de hoy',
+    titulo: 'Top 3',
     campos: [0, 1, 2].flatMap(i => [
-      { nombre: 't' + i, etiqueta: `${i + 1}. ${['Lo primero', 'Lo segundo', 'Lo tercero'][i]}`, valor: t(i) },
-      { nombre: 'b' + i, etiqueta: 'Se marca sola al tachar el bloque (opcional)', tipo: 'select', valor: dia.tres[i]?.bloque || '',
-        opciones: [['', 'Ninguno'], ...dia.bloques.map(b => [b.id, `${b.hora} · ${b.titulo}`])] },
+      { nombre: 't' + i, etiqueta: `${i + 1}. ${['First', 'Second', 'Third'][i]}`, valor: t(i) },
+      { nombre: 'b' + i, etiqueta: 'Ticks itself when you tick the block (optional)', tipo: 'select', valor: dia.tres[i]?.bloque || '',
+        opciones: [['', 'None'], ...dia.bloques.map(b => [b.id, `${b.hora} · ${b.titulo}`])] },
     ]),
     alGuardar: v => {
       // Si una no cambia de texto, conserva su estado (y los demás campos, como su bloque)
@@ -1034,14 +1051,14 @@ function formularioTres() {
 
 function formularioBloque(b) {
   abrirFormulario({
-    titulo: b ? 'Editar bloque' : 'Nuevo bloque',
+    titulo: b ? 'Edit block' : 'New block',
     campos: [
-      { nombre: 'hora', etiqueta: 'Hora', tipo: 'time', valor: b?.hora || '', obligatorio: true },
-      { nombre: 'hasta', etiqueta: 'Hasta (opcional)', tipo: 'time', valor: b?.hasta || '' },
-      { nombre: 'tipo', etiqueta: 'Tipo', tipo: 'select', opciones: TIPOS, valor: b?.tipo || 'tu' },
-      { nombre: 'titulo', etiqueta: 'Qué', valor: b?.titulo || '', obligatorio: true },
-      { nombre: 'detalles', etiqueta: 'Detalles (uno por línea)', tipo: 'lineas', valor: b?.detalles || [], filas: 5 },
-      { nombre: 'motivo', etiqueta: 'Por qué importa (opcional)', valor: b?.motivo || '' },
+      { nombre: 'hora', etiqueta: 'Time', tipo: 'time', valor: b?.hora || '', obligatorio: true },
+      { nombre: 'hasta', etiqueta: 'Until (optional)', tipo: 'time', valor: b?.hasta || '' },
+      { nombre: 'tipo', etiqueta: 'Type', tipo: 'select', opciones: TIPOS, valor: b?.tipo || 'tu' },
+      { nombre: 'titulo', etiqueta: 'What', valor: b?.titulo || '', obligatorio: true },
+      { nombre: 'detalles', etiqueta: 'Details (one per line)', tipo: 'lineas', valor: b?.detalles || [], filas: 5 },
+      { nombre: 'motivo', etiqueta: 'Why it matters (optional)', valor: b?.motivo || '' },
     ],
     alGuardar: v => {
       const cambios = { hora: v.hora, hasta: v.hasta || null, tipo: v.tipo, titulo: v.titulo, detalles: v.detalles, motivo: v.motivo || null };
@@ -1057,10 +1074,10 @@ function formularioBloque(b) {
 
 function formularioHabito(h) {
   abrirFormulario({
-    titulo: h ? 'Editar casilla' : 'Nueva casilla',
+    titulo: h ? 'Edit checkbox' : 'New checkbox',
     campos: [
-      { nombre: 'nombre', etiqueta: 'Nombre', valor: h?.nombre || '', obligatorio: true, ayuda: 'Puedes escribir {horas} y se cambia por tu límite de móvil del mes.' },
-      { nombre: 'orden', etiqueta: 'Posición (1 = la primera)', tipo: 'number', valor: h ? h.orden : habitos.length + 1 },
+      { nombre: 'nombre', etiqueta: 'Name', valor: h?.nombre || '', obligatorio: true, ayuda: 'You can write {horas} and it is replaced with this month\'s phone limit.' },
+      { nombre: 'orden', etiqueta: 'Position (1 = first)', tipo: 'number', valor: h ? h.orden : habitos.length + 1 },
     ],
     alGuardar: v => {
       const fila = { id: h?.id || nuevoId('h'), nombre: v.nombre, orden: v.orden ?? habitos.length + 1, activo: true };
@@ -1076,13 +1093,13 @@ function formularioHabito(h) {
 
 function formularioComida(c) {
   abrirFormulario({
-    titulo: c ? 'Editar comida' : 'Nueva comida',
+    titulo: c ? 'Edit meal' : 'New meal',
     campos: [
-      { nombre: 'hora', etiqueta: 'Hora (o «Al volver»…)', valor: c?.hora || '', obligatorio: true },
-      { nombre: 'titulo', etiqueta: 'Nombre', valor: c?.titulo || '', obligatorio: true },
-      { nombre: 'texto', etiqueta: 'Qué comes', tipo: 'textarea', valor: c?.texto || '', filas: 3 },
-      { nombre: 'kcal', etiqueta: 'Kilocalorías (aprox.)', tipo: 'number', valor: c?.kcal ?? '' },
-      { nombre: 'proteina', etiqueta: 'Gramos de proteína (aprox.)', tipo: 'number', valor: c?.proteina ?? '' },
+      { nombre: 'hora', etiqueta: 'Time (or "When I get back"…)', valor: c?.hora || '', obligatorio: true },
+      { nombre: 'titulo', etiqueta: 'Name', valor: c?.titulo || '', obligatorio: true },
+      { nombre: 'texto', etiqueta: 'What you eat', tipo: 'textarea', valor: c?.texto || '', filas: 3 },
+      { nombre: 'kcal', etiqueta: 'Kilocalories (approx.)', tipo: 'number', valor: c?.kcal ?? '' },
+      { nombre: 'proteina', etiqueta: 'Grams of protein (approx.)', tipo: 'number', valor: c?.proteina ?? '' },
     ],
     alGuardar: v => {
       const cambios = { hora: v.hora, titulo: v.titulo, texto: v.texto, kcal: v.kcal, proteina: v.proteina };
@@ -1097,10 +1114,10 @@ function formularioComida(c) {
 
 function formularioEmpresa(l) {
   abrirFormulario({
-    titulo: l ? 'Editar empresa' : 'Nueva empresa',
+    titulo: l ? 'Edit company' : 'New company',
     campos: [
-      { nombre: 'empresa', etiqueta: 'Empresa', valor: l?.empresa || '', obligatorio: true },
-      { nombre: 'telefono', etiqueta: 'Teléfono', tipo: 'tel', valor: l?.telefono || '' },
+      { nombre: 'empresa', etiqueta: 'Company', valor: l?.empresa || '', obligatorio: true },
+      { nombre: 'telefono', etiqueta: 'Phone', tipo: 'tel', valor: l?.telefono || '' },
     ],
     alGuardar: v => {
       const fila = { id: l?.id || nuevoId('e'), empresa: v.empresa, telefono: v.telefono, resultado: l?.resultado ?? null, fecha: l?.fecha ?? null, orden: l?.orden ?? llamadas.length + 1 };

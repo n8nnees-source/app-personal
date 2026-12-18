@@ -3,7 +3,8 @@
 App web instalable en el móvil (PWA, «aplicación web progresiva») que une «Mi día», «Mis objetivos» y el plan de dieta y entreno de un estudiante de 1º de ASIR. Se usa sobre todo en el móvil.
 
 ## Cómo trabajar con el usuario
-- Todo en español: interfaz, código (nombres), comentarios y respuestas.
+- En español: código (nombres), comentarios y respuestas al usuario. La INTERFAZ de la app va en inglés británico (menús, botones, fechas «Thursday 17 December», avisos);
+  los datos del usuario (bloques, comidas, objetivos…) se quedan en español, tal cual. Ojo con los apóstrofos (what's) dentro de cadenas con comillas simples.
 - Es su primer proyecto: explica cada decisión y cada comando antes de ejecutarlo. Ninguna sigla sin explicar.
 - Trabaja por fases y para al final de cada una para que pruebe en el móvil.
 - Avisa y espera su «sí» antes de crear servicios (Supabase, GitHub) y antes de cada `git push` (publica).
@@ -128,11 +129,14 @@ Tabla `salud` (clave `user_id` + `fecha`): `horas_sueno`, `profundo`, `ligero`, 
 con la función `guardar_salud(p_token, p_datos)` (el sueño se calcula en `privado.calcular_sueno`: solo muestras de la noche que termina ese día (punto medio entre las 18:00 del día anterior y las 14:00; las de otras noches se descartan),
 sin «In Bed» ni «Awake», sin solapes ni duplicados y solo el bloque principal;
 los tramos se guardan en `salud.sueno_bruto` y `privado.recalcular_sueno(uid, fecha)` rehace un día; `pasos_ayer` va al día anterior; `pasos_hoy` a hoy, guardando el mayor, y tacha «pasos» de hoy al llegar a la meta) (clave en `privado.salud_tokens`, solo su huella). Hoy enseña «Día ligero» (< 6 h),
-«normal» (6–7 h) o «completo» (≥ 7 h). Ids y metas de las casillas que marca: `ajustes.datos.salud` (por defecto `sueno`, `pasos`, 7 h, 10.000).
+«normal» (6–7 h) o «completo» (≥ 7 h). Ids y metas de las casillas que marca: `ajustes.datos.salud` (`casilla_sueno`, `casilla_pasos`, `horas`, `meta_pasos`; por defecto `sueno`, `pasos`, 7 h, 10.000).
+Pasos: tira con barra bajo la fecha de Hoy (`pasosDia`; si hoy no hay o son 0, los de ayer con «yesterday») y tarjeta «Steps» en Progreso, con la meta a trazos
+(opción `meta` de `grafica.js`). Filtro propio `pasos != null`, aparte del del sueño. Hoy va en la gráfica, pero no en la media de 7 días; en «X of N days» solo si ya llegó a la meta.
+Meta: `metaPasos(ajustes)` en `resumen.js`. Una cifra `data-contar` con separador de miles lleva además `data-miles`.
 
 «Habla con tu app» (Hoy, sustituye a «Cambio de planes»; la función vieja `cambio-de-planes` ya no se usa): chat con la Edge Function
 `supabase/functions/asistente` (verify_jwt, lee y escribe con la sesión). Claude `claude-haiku-5-5`, sin pensar, máx. 1500 tokens por respuesta,
-6 llamadas a herramientas por mensaje y solo los últimos 10 mensajes. Conversación en la tabla `chat_mensajes` (`conversacion`, `rol` usuario|asistente,
+6 llamadas a herramientas por mensaje y solo los últimos 10 mensajes. Contesta siempre en inglés, pero los datos que crea (títulos, comidas) van en español. Conversación en la tabla `chat_mensajes` (`conversacion`, `rol` usuario|asistente,
 `texto`, `entrada`/`salida` = tokens para el gasto del mes, `propuesta` jsonb, `estado` pendiente|aplicada|cancelada|fallida); «Nueva conversación» = otro id.
 La app manda la hora actual, hoy y el día que se está viendo. Nada se guarda sin «Aplicar»: lo que Claude cambia se simula y queda como propuesta
 (resumen legible + pasos); `{aplicar: id}` repite los pasos sobre los datos de ese momento y `{cancelar: id}` la descarta. Tras aplicar, Hoy se relee.

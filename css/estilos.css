@@ -537,6 +537,8 @@ ol.resumen li { display: flex; align-items: baseline; gap: 12px; }
 .grafica-viva .zona { fill: transparent; }
 .grafica-viva .graf-marca { fill: var(--acc); stroke: var(--surf); stroke-width: 2; }
 .leyenda .l-dato { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--mute); }
+.grafica-viva .graf-meta { stroke: var(--ink2); stroke-width: 1; stroke-dasharray: 4 4; }
+.leyenda .l-meta { display: inline-block; width: 14px; height: 0; border-radius: 0; background: none; border-top: 1px dashed var(--ink2); vertical-align: middle; }
 .leyenda .l-linea { display: inline-block; width: 14px; height: 2px; border-radius: 1px; background: var(--acc); vertical-align: middle; }
 .tabla { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; font-variant-numeric: tabular-nums; }
 .tabla th { text-align: left; font-weight: 500; color: var(--mute); padding: 4px 0; border-bottom: 1px solid var(--line); }
@@ -625,6 +627,16 @@ dialog::backdrop { background: var(--velo); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Pasos (Hoy): una tira fina debajo de la fecha y el chip del sueño ---------- */
+.pasos { display: grid; grid-template-columns: auto auto 1fr; align-items: baseline; gap: 6px 8px; margin: 10px 0 14px; padding: 0 4px; }
+.pasos-n { font: 800 28px/1 var(--serif); color: var(--hi); }
+.pasos-meta { text-align: right; font-variant-numeric: tabular-nums; }
+.pasos .barra { grid-column: 1 / -1; height: 4px; }
+.pasos-ayer { border: 1px solid var(--line2); border-radius: var(--r); padding: 1px 6px; color: var(--ink2); }
+.pasos.de-ayer .pasos-n { color: var(--ink2); }
+.entrando .pasos .barra i { animation: dibujar-linea var(--t-lento) var(--curva-entrada) both; animation-delay: 90ms; }
+@media (min-width: 900px) { .pasos { max-width: 420px; } }
 
 /* ---------- Agua (Hoy) ---------- */
 .agua-cifra { margin: 6px 0 10px; color: var(--mute); }
@@ -823,6 +835,13 @@ body.con-descanso main { padding-bottom: calc(84px + env(safe-area-inset-bottom)
 .dia-nav { flex-wrap: nowrap; }
 .dia-nav-t { font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 .dia-nav .flecha { width: 34px; height: 34px; }
+/* En el móvil la fecha va entera y el chip del sueño (y «Today») pasa a la línea de abajo, junto a los pasos */
+@media (max-width: 599px) {
+  .dia-nav { flex-wrap: wrap; gap: 8px 6px; }
+  .dia-nav-t { max-width: calc(100% - 80px); flex-direction: column; gap: 2px; }   /* las dos flechas siempre en su línea; «yesterday», debajo */
+  .dia-nav .chip-dia { white-space: nowrap; }
+  .pasos { margin-bottom: 0; }
+}
 .cg-cab h2::before { content: none; }
 
 /* Bricolage Grotesque: MAYÚSCULAS solo en los titulares grandes y en los ejercicios del entreno; los títulos de sección, en minúscula normal */

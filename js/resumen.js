@@ -88,3 +88,6 @@ export const esBloqueDeGym = (b, rutinas = []) => {
   return PALABRAS_GYM.some(p => t.includes(p)) || Boolean(rutinaDeBloque(b, rutinas));
 };
 export const hayGimnasio = (bloques = [], rutinas = []) => bloques.some(b => esBloqueDeGym(b, rutinas));
+
+// Meta de pasos del día (la misma que usa guardar_salud en Supabase para tachar la casilla)
+export const metaPasos = ajustes => Number(ajustes?.salud?.meta_pasos) || 10000;

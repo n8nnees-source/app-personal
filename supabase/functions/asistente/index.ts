@@ -10,6 +10,7 @@
 //   chat_mensajes.propuesta con un resumen legible). Al pulsar Aplicar ({aplicar: id}) se repite sobre los datos de ese
 //   momento, con las mismas reglas; Cancelar ({cancelar: id}) la descarta.
 // - Las reglas personales (dieta…) NO van aquí: se leen de ajustes.datos.asistente.reglas (el repositorio es público).
+// - La app va en inglés: Claude contesta en inglés y el resumen de la propuesta también; los datos del usuario siguen en español.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { revisarDia, hora, minutos, REZOS } from "./reglas.ts";
@@ -27,7 +28,7 @@ const MAX_TOKENS = 1500, MAX_HERRAMIENTAS = 6, HISTORIAL = 10;
 // Precio de Haiku 5.5 (dólares por millón de tokens), para el contador del mes
 const PRECIO_ENTRADA = 0.10, PRECIO_SALIDA = 0.50;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
-const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const DIAS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 // deno-lint-ignore no-explicit-any
 type Cualquiera = any;
@@ -59,19 +60,19 @@ const ESCRIBIBLES = Object.keys(TABLAS).filter((t) => TABLAS[t].escribir);
 const HERRAMIENTAS = [
   {
     name: "leer_dia",
-    description: "Lee el plan de un día (bloques, comidas, lo tachado, «las 3», nota y horas de rezo). Si el día aún no está creado, devuelve su plantilla.",
-    input_schema: { type: "object", properties: { fecha: { type: "string", description: "AAAA-MM-DD" } }, required: ["fecha"] },
+    description: "Reads the plan for a day (blocks, meals, what is ticked, top 3, note and prayer times). If the day does not exist yet, returns its template.",
+    input_schema: { type: "object", properties: { fecha: { type: "string", description: "YYYY-MM-DD" } }, required: ["fecha"] },
   },
   {
     name: "cambiar_dia",
-    description: "Cambia bloques y/o comidas de un día (hoy, mañana o cualquiera). Manda SOLO lo que cambia: para un bloque o comida que ya existe, su id y los campos nuevos; " +
-      "para uno nuevo, id \"\" y todos los campos. Para quitar, sus ids en «quitar». Si cambia una hora, manda solo ese bloque: los de después " +
-      "que se pisen se empujan solos. Una comida se cambia entera: bloque (titulo + detalles) y su entrada en comidas (texto, kcal, proteina). " +
-      "Comida que el usuario dice que YA ha comido: «hecha»: true. No se guarda hasta que pulse Aplicar.",
+    description: "Changes blocks and/or meals of a day (today, tomorrow or any). Send ONLY what changes: for an existing block or meal, its id and the new fields; " +
+      "for a new one, id \"\" and every field. To remove, put their ids in \"quitar\". If a time changes, send only that block: the following ones " +
+      "that overlap are pushed back automatically. A meal is changed as a whole: block (titulo + detalles) and its entry in comidas (texto, kcal, proteina). " +
+      "A meal the user says they HAVE eaten: \"hecha\": true. Nothing is saved until they press Apply.",
     input_schema: {
       type: "object",
       properties: {
-        fecha: { type: "string", description: "AAAA-MM-DD" },
+        fecha: { type: "string", description: "YYYY-MM-DD" },
         bloques: {
           type: "array",
           items: {
@@ -90,21 +91,21 @@ const HERRAMIENTAS = [
             type: "object",
             properties: {
               id: { type: "string" }, hora: { type: "string" }, titulo: { type: "string" },
-              texto: { type: "string", description: "Alimentos con cantidades exactas (g, ml o unidades)" },
-              kcal: { type: "number" }, proteina: { type: "number", description: "gramos" }, hecha: { type: "boolean" },
+              texto: { type: "string", description: "Foods with exact quantities (g, ml or units)" },
+              kcal: { type: "number" }, proteina: { type: "number", description: "grams" }, hecha: { type: "boolean" },
             },
             required: ["id"],
           },
         },
-        quitar: { type: "array", items: { type: "string" }, description: "ids de bloques o comidas que se quitan" },
+        quitar: { type: "array", items: { type: "string" }, description: "ids of blocks or meals to remove" },
       },
       required: ["fecha"],
     },
   },
   {
     name: "marcar",
-    description: "Tacha algo de un día: un bloque o una comida (por su id del día) o una casilla (por su id de habitos). " +
-      "estado «hecho» o «saltado» (= no lo voy a hacer; casillas solo «hecho»). No se puede destachar.",
+    description: "Ticks something on a day: a block or a meal (by its id in the day) or a checkbox (by its id in habitos). " +
+      "estado \"hecho\" (done) or \"saltado\" (not doing it; checkboxes only \"hecho\"). Cannot untick.",
     input_schema: {
       type: "object",
       properties: { fecha: { type: "string" }, id: { type: "string" }, estado: { type: "string", enum: ["hecho", "saltado"] } },
@@ -113,29 +114,29 @@ const HERRAMIENTAS = [
   },
   {
     name: "sumar_agua",
-    description: "Suma agua bebida a un día (ml). Al llegar a la meta tacha sola la casilla del agua.",
+    description: "Adds water drunk on a day (ml). Reaching the target ticks the water checkbox automatically.",
     input_schema: { type: "object", properties: { fecha: { type: "string" }, ml: { type: "integer" } }, required: ["fecha", "ml"] },
   },
   {
     name: "leer",
-    description: `Lee filas de una tabla. Tablas: ${LEGIBLES.join(", ")}. «desde»/«hasta» filtran por su fecha; «igual» filtra por columnas (p. ej. {"entreno":"e1"} en series).`,
+    description: `Reads rows from a table. Tables: ${LEGIBLES.join(", ")}. "desde"/"hasta" filter by its date; "igual" filters by columns (e.g. {"entreno":"e1"} in series).`,
     input_schema: {
       type: "object",
       properties: {
         tabla: { type: "string", enum: LEGIBLES }, desde: { type: "string" }, hasta: { type: "string" },
-        igual: { type: "object" }, limite: { type: "integer", description: "máx. 60" },
+        igual: { type: "object" }, limite: { type: "integer", description: "max. 60" },
       },
       required: ["tabla"],
     },
   },
   {
     name: "guardar",
-    description: `Crea o cambia UNA fila de: ${ESCRIBIBLES.join(", ")}. Para cambiar, manda su clave (id, fecha o lunes) y solo las columnas nuevas; ` +
-      "para crear, sin id (lo pongo yo). Columnas: eventos (fecha, hora y hasta HH:MM o null = todo el día, titulo, tipo examen|entrega|cita|cancelado|otro, notas, hecho); " +
+    description: `Creates or changes ONE row of: ${ESCRIBIBLES.join(", ")}. To change, send its key (id, fecha or lunes) and only the new columns; ` +
+      "to create, no id (I set it). Columns: eventos (fecha, hora and hasta HH:MM or null = all day, titulo, tipo examen|entrega|cita|cancelado|otro, notas, hecho); " +
       "pesos (fecha, kg); objetivos (area fisico|negocio|estudios|habitos|semana, tipo casilla|contador|peso, texto, meta, paso, unidad, cuenta, fecha_limite, hecho_el); " +
       "semanas (lunes, foco); llamadas (empresa, telefono, resultado, fecha); habitos (nombre, orden, activo); plan_secciones (tipo dieta|entreno, titulo, contenido); " +
       "rutinas (nombre, notas, ejercicios [{nombre, series, reps, descanso, notas}]); ejercicios (nombre, paso_kg, descanso_seg); entrenos (fecha, rutina, inicio, fin); " +
-      "series (entreno, ejercicio, n, tipo normal|calentamiento|fallo, kg, reps). Los días (bloques y comidas) van con cambiar_dia.",
+      "series (entreno, ejercicio, n, tipo normal|calentamiento|fallo, kg, reps). Days (blocks and meals) go through cambiar_dia.",
     input_schema: {
       type: "object",
       properties: { tabla: { type: "string", enum: ESCRIBIBLES }, fila: { type: "object" } },
@@ -144,43 +145,46 @@ const HERRAMIENTAS = [
   },
   {
     name: "borrar",
-    description: "Borra UNA fila de una tabla (no días). Se borra cuando el usuario pulse Aplicar.",
+    description: "Deletes ONE row of a table (not days). It is deleted when the user presses Apply.",
     input_schema: {
       type: "object",
-      properties: { tabla: { type: "string", enum: ESCRIBIBLES }, clave: { type: "string", description: "su id, fecha o lunes" } },
+      properties: { tabla: { type: "string", enum: ESCRIBIBLES }, clave: { type: "string", description: "its id, fecha or lunes" } },
       required: ["tabla", "clave"],
     },
   },
 ];
 
-const SISTEMA = `Eres el asistente de una app personal de organización (plan del día, comidas, calendario, casillas, agua, peso, gimnasio, objetivos, llamadas).
-Hablas con su dueño como en un chat.
+const SISTEMA = `You are the assistant inside a personal organisation app (day plan, meals, calendar, checkboxes, water, weight, gym, goals, calls).
+You chat with its owner.
 
-Cómo hablas: español de España, de tú, corto y al grano. Sin saludos ni relleno. Sin markdown (ni ** ni #); como mucho guiones para listas cortas.
+How you talk: ALWAYS in English (British spelling), even when the user writes in Spanish or earlier messages are in Spanish.
+Talk to them as "you", short and to the point. No greetings or filler. No markdown (no ** or #); at most hyphens for short lists.
+The user's data (block titles, meals, goals, events…) is in Spanish: quote it exactly as it is and never translate it.
+Write the titles, details and meal texts you create in Spanish too, like the rest of their data. Only your replies are in English.
 
-Reglas fijas:
-- Lo tachado (hecho o «no lo voy a hacer») no se destacha nunca ni se le cambia el id, la hora ni el texto.
-- Los rezos tienen hora fija: no los muevas.
-- Las comidas, siempre exactas: cada alimento con su cantidad (gramos, ml o unidades), y kcal y proteína de la comida. Cuenta bien las cifras.
-- Al cambiar una comida, cambia SIEMPRE tres cosas en la misma llamada a cambiar_dia: el título del bloque de esa comida, sus detalles
-  (cada alimento con su cantidad) y su entrada en comidas («Comidas de hoy»: texto con cantidades, kcal y proteína aproximadas).
-- Si cambia una hora, manda solo el bloque que cambia: el servidor empuja solo los de después que se pisen (lo tachado y los rezos no se mueven).
-- Si te dice algo que ha comido: apúntalo así, con «hecha»: true (hora de ahora salvo que diga otra), y ajusta las comidas que quedan
-  para cuadrar las metas del día. Si coincide con una comida planeada que aún no está tachada, cambia esa en vez de añadir otra.
-- Usa la hora actual y el día que está viendo: si no dice otro día, los cambios son para ese día.
-- Nada se guarda hasta que el usuario pulse «Aplicar» en el resumen que verá debajo de tu mensaje. Usa las herramientas para preparar
-  los cambios y escribe una línea con lo que propones («Te propongo: …»). No pidas confirmación por escrito: para eso está el botón.
-- Lo que puedas resolver con lo que ya ves aquí abajo, respóndelo sin herramientas. Usa como mucho ${MAX_HERRAMIENTAS} llamadas a herramientas por mensaje.
-- Si una herramienta devuelve un error, corrígelo o explícaselo; no digas que está hecho si no lo está.
-- Después de preparar cambios, di en UNA línea qué cambia (p. ej. «Te propongo: gimnasio a las 21:00 y lo de después, detrás.»).
-- Para preguntas («¿qué me toca ahora?»), contesta en una o dos líneas con la hora.`;
+Fixed rules:
+- Anything ticked (done or "not doing it") is never unticked, and its id, time and text never change.
+- Prayers have a fixed time: do not move them.
+- Meals are always exact: every food with its quantity (grams, ml or units), plus the meal's kcal and protein. Get the numbers right.
+- When you change a meal, ALWAYS change three things in the same cambiar_dia call: the title of that meal's block, its details
+  (every food with its quantity) and its entry in comidas ("Meals for today": text with quantities, approximate kcal and protein).
+- If a time changes, send only the block that changes: the server pushes back the following blocks that overlap (ticked items and prayers do not move).
+- If they tell you something they have eaten: log it as eaten, with "hecha": true (current time unless they say otherwise), and adjust the remaining meals
+  to hit the day's targets. If it matches a planned meal that is not ticked yet, change that one instead of adding another.
+- Use the current time and the day they are viewing: unless they name another day, changes are for that day.
+- Nothing is saved until the user presses "Apply" on the summary shown under your message. Use the tools to prepare the changes
+  and write one line with what you propose ("I propose: …"). Do not ask for confirmation in writing: that is what the button is for.
+- Answer what you can from what you see below without tools. Use at most ${MAX_HERRAMIENTAS} tool calls per message.
+- If a tool returns an error, fix it or explain it; never say something is done when it is not.
+- After preparing changes, say in ONE line what changes (e.g. "I propose: gym at 21:00 and the rest moved back.").
+- For questions ("what's next?"), answer in one or two lines with the time.`;
 
 // ---------- Utilidades ----------
 const dos = (n: number) => String(n).padStart(2, "0");
 const sumarDias = (f: string, n: number) => { const d = new Date(f + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const isodow = (f: string) => { const d = new Date(f + "T12:00:00Z").getUTCDay(); return d === 0 ? 7 : d; };
 const nuevoId = (p: string) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const recortar = (t: string, n = 6000) => (t.length > n ? t.slice(0, n) + "…(recortado)" : t);
+const recortar = (t: string, n = 6000) => (t.length > n ? t.slice(0, n) + "…(truncated)" : t);
 const resuelto = (hechos: Fila, id: string) => hechos?.[id] === true || hechos?.[id] === "saltado";
 
 // Aplica las horas de rezo del día a los bloques de rezo (como al crear un día desde su plantilla)
@@ -250,7 +254,7 @@ class Asistente {
 
   // ----- Herramientas -----
   async leer_dia({ fecha }: Fila) {
-    if (!FECHA.test(String(fecha))) return "Error: fecha en formato AAAA-MM-DD.";
+    if (!FECHA.test(String(fecha))) return "Error: fecha must be YYYY-MM-DD.";
     const d = await this.dia(fecha);
     const corto = (b: Fila) => ({ id: b.id, hora: b.hora, hasta: b.hasta ?? null, tipo: b.tipo, titulo: b.titulo, estado: d.hechos[b.id] === true ? "hecho" : d.hechos[b.id] === "saltado" ? "saltado" : "pendiente" });
     return JSON.stringify({
@@ -262,7 +266,7 @@ class Asistente {
   }
 
   async cambiar_dia({ fecha, bloques, comidas, quitar }: Fila) {
-    if (!FECHA.test(String(fecha))) return "Error: fecha en formato AAAA-MM-DD.";
+    if (!FECHA.test(String(fecha))) return "Error: fecha must be YYYY-MM-DD.";
     const d = await this.dia(fecha);
     const fuera = new Set((Array.isArray(quitar) ? quitar : []).map(String));
     // Junta lo que cambia con lo que había: un id que ya existe se completa con sus campos de antes
@@ -278,7 +282,7 @@ class Asistente {
       return lista;
     };
     const nb = juntar(d.bloques, bloques), nc = juntar(d.comidas, comidas);
-    if (!nb && !nc) return "Error: no hay nada que cambiar.";
+    if (!nb && !nc) return "Error: nothing to change.";
     const r = revisarDia({ bloques: d.bloques, comidas: d.comidas, hechos: d.hechos }, { bloques: nb, comidas: nc }, d.horas, this.confirmado, this.cambios);
     if (!r.ok) return r.error!;
     if (this.simular) {
@@ -287,56 +291,56 @@ class Asistente {
       this.sim.set(fecha, { ...d, bloques: r.bloques ?? d.bloques, comidas: r.comidas ?? d.comidas, hechos });
       this.apuntar("cambiar_dia", { fecha, bloques, comidas, quitar });
       this.tocado.add("dias:" + fecha);
-      return `Preparado (se guarda cuando pulse Aplicar)${r.empujados.length ? `; empujados detrás: ${r.empujados.join(", ")}` : ""}${r.repuestos.length ? `; lo tachado (${r.repuestos.join(", ")}) se queda como estaba` : ""}${r.rezosFijados.length ? "; los rezos se quedan a su hora" : ""}.`;
+      return `Prepared (saved when they press Apply)${r.empujados.length ? `; pushed back: ${r.empujados.join(", ")}` : ""}${r.repuestos.length ? `; ticked items (${r.repuestos.join(", ")}) stay as they were` : ""}${r.rezosFijados.length ? "; prayers keep their time" : ""}.`;
     }
     await this.asegurarDia(fecha, d);
     const cambios: Fila = { actualizado: new Date().toISOString() };
     if (r.bloques) cambios.bloques = r.bloques;
     if (r.comidas) cambios.comidas = r.comidas;
     const { error } = await this.sb.from("dias").update(cambios).eq("fecha", fecha);
-    if (error) return `Error al guardar: ${error.message}`;
+    if (error) return `Error saving: ${error.message}`;
     for (const id of r.tachar) await this.sb.rpc("poner_hecho", { p_fecha: fecha, p_id: id, p_valor: true });
     const n = r.cambios.anadidos + r.cambios.quitados + r.cambios.cambiados;
     this.cambios += n;
     this.tocado.add("dias:" + fecha);
-    const partes = [r.cambios.anadidos && `${r.cambios.anadidos} añadido(s)`, r.cambios.cambiados && `${r.cambios.cambiados} cambiado(s)`, r.cambios.quitados && `${r.cambios.quitados} quitado(s)`].filter(Boolean);
-    this.hecho.push(`Día ${fecha}: ${partes.join(", ") || "sin cambios"}${r.tachar.length ? `, ${r.tachar.length} tachado(s)` : ""}`);
+    const partes = [r.cambios.anadidos && `${r.cambios.anadidos} added`, r.cambios.cambiados && `${r.cambios.cambiados} changed`, r.cambios.quitados && `${r.cambios.quitados} removed`].filter(Boolean);
+    this.hecho.push(`Day ${fecha}: ${partes.join(", ") || "no changes"}${r.tachar.length ? `, ${r.tachar.length} ticked` : ""}`);
     const avisos = [
-      r.repuestos.length && `lo tachado (${r.repuestos.join(", ")}) se ha dejado como estaba`,
-      r.rezosFijados.length && `los rezos (${r.rezosFijados.join(", ")}) se han quedado a su hora`,
+      r.repuestos.length && `ticked items (${r.repuestos.join(", ")}) were left as they were`,
+      r.rezosFijados.length && `prayers (${r.rezosFijados.join(", ")}) kept their time`,
     ].filter(Boolean);
-    return `Guardado: ${partes.join(", ") || "nada distinto"}.${avisos.length ? " Ojo: " + avisos.join("; ") + "." : ""}`;
+    return `Saved: ${partes.join(", ") || "nothing different"}.${avisos.length ? " Note: " + avisos.join("; ") + "." : ""}`;
   }
 
   async marcar({ fecha, id, estado }: Fila) {
-    if (!FECHA.test(String(fecha)) || !id) return "Error: falta la fecha o el id.";
-    if (estado !== "hecho" && estado !== "saltado") return "Error: estado «hecho» o «saltado». Destachar no se puede.";
+    if (!FECHA.test(String(fecha)) || !id) return "Error: missing fecha or id.";
+    if (estado !== "hecho" && estado !== "saltado") return "Error: estado must be \"hecho\" or \"saltado\". Unticking is not possible.";
     const casilla = (await this.casillas()).find((h) => h.id === id);
     if (casilla) {
-      if (estado !== "hecho") return "Error: una casilla solo se puede marcar como hecha.";
+      if (estado !== "hecho") return "Error: a checkbox can only be marked as done.";
       const { data } = await this.sb.from("habitos_dia").select("marcadas").eq("fecha", fecha).maybeSingle();
       const marcadas = { ...(data?.marcadas ?? {}), ...(this.marcadasSim.get(fecha) ?? {}) };
-      if (marcadas[id] === true) return `«${casilla.nombre}» ya estaba marcada.`;
+      if (marcadas[id] === true) return `"${casilla.nombre}" was already ticked.`;
       marcadas[id] = true;
       if (this.simular) {
         this.marcadasSim.set(fecha, marcadas); this.apuntar("marcar", { fecha, id, estado });
-        this.resumen.push(`Marcar la casilla «${casilla.nombre}»${fecha !== this.viendo ? ` (${fecha})` : ""}`); this.tocado.add("habitos_dia:" + fecha);
-        return "Preparado (se guarda cuando pulse Aplicar).";
+        this.resumen.push(`Tick the checkbox "${casilla.nombre}"${fecha !== this.viendo ? ` (${fecha})` : ""}`); this.tocado.add("habitos_dia:" + fecha);
+        return "Prepared (saved when they press Apply).";
       }
       const { error } = await this.sb.from("habitos_dia").upsert({ user_id: this.uid, fecha, marcadas }, { onConflict: "user_id,fecha" });
       if (error) return `Error: ${error.message}`;
-      this.cambios++; this.tocado.add("habitos_dia:" + fecha); this.hecho.push(`Casilla «${casilla.nombre}» marcada`);
-      return `Marcada la casilla «${casilla.nombre}».`;
+      this.cambios++; this.tocado.add("habitos_dia:" + fecha); this.hecho.push(`Checkbox "${casilla.nombre}" ticked`);
+      return `Ticked the checkbox "${casilla.nombre}".`;
     }
     const d = await this.dia(fecha);
     const cosa = [...d.bloques, ...d.comidas].find((x: Fila) => x.id === id);
-    if (!cosa) return `Error: no hay ningún bloque, comida ni casilla con id «${id}» ese día.`;
-    if (resuelto(d.hechos, id)) return `«${cosa.titulo}» ya estaba tachado; no se cambia.`;
+    if (!cosa) return `Error: no block, meal or checkbox with id "${id}" on that day.`;
+    if (resuelto(d.hechos, id)) return `"${cosa.titulo}" was already ticked; it is not changed.`;
     const valor = estado === "hecho" ? true : "saltado";
     if (this.simular) {
       this.sim.set(fecha, { ...d, hechos: { ...d.hechos, [id]: valor } });
       this.apuntar("marcar", { fecha, id, estado }); this.tocado.add("dias:" + fecha);
-      return "Preparado (se guarda cuando pulse Aplicar).";
+      return "Prepared (saved when they press Apply).";
     }
     await this.asegurarDia(fecha, d);
     const { error } = await this.sb.rpc("poner_hecho", { p_fecha: fecha, p_id: id, p_valor: valor });
@@ -347,13 +351,13 @@ class Asistente {
       await this.sb.from("dias").update({ tres }).eq("fecha", fecha);
     }
     this.cambios++; this.tocado.add("dias:" + fecha);
-    this.hecho.push(`«${cosa.titulo}» ${valor === true ? "tachado" : "descartado"}`);
-    return `«${cosa.titulo}» ${valor === true ? "tachado" : "marcado como no lo voy a hacer"}.`;
+    this.hecho.push(`"${cosa.titulo}" ${valor === true ? "ticked" : "skipped"}`);
+    return `"${cosa.titulo}" ${valor === true ? "ticked" : "marked as not doing it"}.`;
   }
 
   async sumar_agua({ fecha, ml }: Fila) {
     const n = Math.round(Number(ml));
-    if (!FECHA.test(String(fecha)) || !n || Math.abs(n) > 5000) return "Error: fecha AAAA-MM-DD y ml entre -5000 y 5000.";
+    if (!FECHA.test(String(fecha)) || !n || Math.abs(n) > 5000) return "Error: fecha YYYY-MM-DD and ml between -5000 and 5000.";
     const { data: aj } = await this.sb.from("ajustes").select("datos").maybeSingle();
     const agua = aj?.datos?.agua ?? {};
     const d = await this.dia(fecha);
@@ -363,18 +367,18 @@ class Asistente {
     const meta = gym ? (agua.meta_gimnasio ?? 4000) : (agua.meta ?? 3500);
     if (this.simular) {
       this.apuntar("sumar_agua", { fecha, ml: n }); this.tocado.add("agua:" + fecha);
-      this.resumen.push(`Agua ${n > 0 ? "+" : ""}${n} ml${fecha !== this.viendo ? ` (${fecha})` : ""}`);
-      return "Preparado (se guarda cuando pulse Aplicar).";
+      this.resumen.push(`Water ${n > 0 ? "+" : ""}${n} ml${fecha !== this.viendo ? ` (${fecha})` : ""}`);
+      return "Prepared (saved when they press Apply).";
     }
     const { data, error } = await this.sb.rpc("sumar_agua", { p_fecha: fecha, p_ml: n, p_meta: meta });
     if (error) return `Error: ${error.message}`;
-    this.cambios++; this.tocado.add("agua:" + fecha); this.hecho.push(`Agua ${n > 0 ? "+" : ""}${n} ml`);
-    return `Sumado. Total del día: ${JSON.stringify(data)} ml de ${meta}.`;
+    this.cambios++; this.tocado.add("agua:" + fecha); this.hecho.push(`Water ${n > 0 ? "+" : ""}${n} ml`);
+    return `Added. Day total: ${JSON.stringify(data)} ml of ${meta}.`;
   }
 
   async leer({ tabla, desde, hasta, igual, limite }: Fila) {
     const t = TABLAS[tabla];
-    if (!t) return `Error: tabla no válida. Puedes leer: ${LEGIBLES.join(", ")}.`;
+    if (!t) return `Error: invalid table. You can read: ${LEGIBLES.join(", ")}.`;
     let q = this.sb.from(tabla).select(t.columnas ?? "*");
     if (t.fecha && FECHA.test(String(desde))) q = q.gte(t.fecha, desde);
     if (t.fecha && FECHA.test(String(hasta))) q = q.lte(t.fecha, hasta);
@@ -387,12 +391,12 @@ class Asistente {
 
   async guardar({ tabla, fila }: Fila) {
     const t = TABLAS[tabla];
-    if (!t?.escribir) return `Error: no se puede escribir en «${tabla}». Puedes: ${ESCRIBIBLES.join(", ")} (los días, con cambiar_dia).`;
-    if (!fila || typeof fila !== "object") return "Error: falta la fila.";
+    if (!t?.escribir) return `Error: cannot write to "${tabla}". You can: ${ESCRIBIBLES.join(", ")} (days, with cambiar_dia).`;
+    if (!fila || typeof fila !== "object") return "Error: missing fila.";
     const k = t.clave[0];
     let clave = fila[k] != null ? String(fila[k]) : "";
-    if (k !== "id" && !FECHA.test(clave)) return `Error: falta «${k}» (AAAA-MM-DD).`;
-    if (k === "lunes" && isodow(clave) !== 1) return "Error: «lunes» tiene que ser un lunes.";
+    if (k !== "id" && !FECHA.test(clave)) return `Error: missing "${k}" (YYYY-MM-DD).`;
+    if (k === "lunes" && isodow(clave) !== 1) return "Error: \"lunes\" must be a Monday.";
     let antes: Fila | null = null;
     if (clave) {
       const { data } = await this.sb.from(tabla).select("*").eq(k, clave).maybeSingle();
@@ -402,43 +406,43 @@ class Asistente {
     for (const c of t.escribir) if (c in fila) nueva[c] = fila[c];
     // Validaciones básicas
     if (tabla === "eventos") {
-      if (!FECHA.test(String(nueva.fecha)) || !String(nueva.titulo ?? "").trim()) return "Error: un evento necesita fecha (AAAA-MM-DD) y título.";
+      if (!FECHA.test(String(nueva.fecha)) || !String(nueva.titulo ?? "").trim()) return "Error: an event needs fecha (YYYY-MM-DD) and titulo.";
       if (!["examen", "entrega", "cita", "cancelado", "otro"].includes(nueva.tipo ?? "otro")) nueva.tipo = "otro";
       nueva.hora = nueva.hora ? hora(nueva.hora) : null; nueva.hasta = nueva.hasta ? hora(nueva.hasta) : null;
-      if (antes?.hecho === true && nueva.hecho === false) return "Error: ese evento está tachado y no se destacha.";
+      if (antes?.hecho === true && nueva.hecho === false) return "Error: that event is ticked and cannot be unticked.";
       nueva.actualizado = new Date().toISOString();
     }
-    if (tabla === "objetivos" && antes?.hecho_el && !nueva.hecho_el) return "Error: ese objetivo está hecho y no se destacha.";
-    if (tabla === "pesos" && !(Number(nueva.kg) >= 30 && Number(nueva.kg) <= 250)) return "Error: el peso va entre 30 y 250 kg.";
-    if (tabla === "series" && !nueva.entreno) return "Error: una serie necesita su entreno (id).";
+    if (tabla === "objetivos" && antes?.hecho_el && !nueva.hecho_el) return "Error: that goal is done and cannot be unticked.";
+    if (tabla === "pesos" && !(Number(nueva.kg) >= 30 && Number(nueva.kg) <= 250)) return "Error: weight must be between 30 and 250 kg.";
+    if (tabla === "series" && !nueva.entreno) return "Error: a set needs its entreno (id).";
     if (this.simular) {
       this.apuntar("guardar", { tabla, fila: { ...fila, [k]: clave } }); this.tocado.add(tabla);
       this.resumen.push(describir(tabla, nueva, antes));
-      return `Preparado (${k} ${clave}; se guarda cuando pulse Aplicar).`;
+      return `Prepared (${k} ${clave}; saved when they press Apply).`;
     }
     const { error } = await this.sb.from(tabla).upsert(nueva, { onConflict: ["user_id", ...t.clave].join(",") });
     if (error) return `Error: ${error.message}`;
     this.cambios++; this.tocado.add(tabla);
     const nombre = nueva.titulo ?? nueva.texto ?? nueva.nombre ?? nueva.empresa ?? nueva.foco ?? (nueva.kg ? `${nueva.kg} kg` : clave);
-    this.hecho.push(`${antes ? "Cambiado" : "Añadido"} en ${tabla}: ${String(nombre).slice(0, 60)}`);
-    return `${antes ? "Cambiado" : "Creado"} (${k} ${clave}).`;
+    this.hecho.push(`${antes ? "Changed" : "Added"} in ${NOMBRE_TABLA[tabla] ?? tabla}: ${String(nombre).slice(0, 60)}`);
+    return `${antes ? "Changed" : "Created"} (${k} ${clave}).`;
   }
 
   async borrar({ tabla, clave }: Fila) {
     const t = TABLAS[tabla];
-    if (!t?.escribir) return `Error: no se puede borrar en «${tabla}».`;
+    if (!t?.escribir) return `Error: cannot delete in "${tabla}".`;
     if (this.simular) {
       const { data: f } = await this.sb.from(tabla).select("*").eq(t.clave[0], String(clave)).maybeSingle();
-      if (!f) return "No hay nada con esa clave.";
+      if (!f) return "Error: nothing with that key.";
       this.apuntar("borrar", { tabla, clave }); this.tocado.add(tabla);
-      this.resumen.push(`Borrar de ${NOMBRE_TABLA[tabla] ?? tabla}: ${String(f.titulo ?? f.texto ?? f.nombre ?? f.empresa ?? clave).slice(0, 60)}`);
-      return "Preparado (se borra cuando pulse Aplicar).";
+      this.resumen.push(`Delete from ${NOMBRE_TABLA[tabla] ?? tabla}: ${String(f.titulo ?? f.texto ?? f.nombre ?? f.empresa ?? clave).slice(0, 60)}`);
+      return "Prepared (deleted when they press Apply).";
     }
     const { data, error } = await this.sb.from(tabla).delete().eq(t.clave[0], String(clave)).select();
     if (error) return `Error: ${error.message}`;
-    if (!data?.length) return "No había nada con esa clave.";
-    this.cambios++; this.tocado.add(tabla); this.hecho.push(`Borrado en ${tabla}: ${clave}`);
-    return "Borrado.";
+    if (!data?.length) return "Error: there was nothing with that key.";
+    this.cambios++; this.tocado.add(tabla); this.hecho.push(`Deleted in ${NOMBRE_TABLA[tabla] ?? tabla}: ${clave}`);
+    return "Deleted.";
   }
 
   async usar(nombre: string, entrada: Fila): Promise<string> {
@@ -451,7 +455,7 @@ class Asistente {
         case "leer": return await this.leer(entrada);
         case "guardar": return await this.guardar(entrada);
         case "borrar": return await this.borrar(entrada);
-        default: return `Error: no existe la herramienta «${nombre}».`;
+        default: return `Error: there is no tool "${nombre}".`;
       }
     } catch (e) {
       return `Error: ${e instanceof Error ? e.message : String(e)}`;
@@ -461,16 +465,17 @@ class Asistente {
 
 // ---------- Resumen legible de una propuesta ----------
 const NOMBRE_TABLA: Record<string, string> = {
-  eventos: "Calendario", habitos: "Casillas", pesos: "Peso", entrenos: "Entrenos", series: "Series", rutinas: "Rutinas",
-  ejercicios: "Ejercicios", objetivos: "Objetivos", semanas: "Semana", llamadas: "Llamadas", plan_secciones: "Plan",
+  eventos: "Calendar", habitos: "Checkboxes", pesos: "Weight", entrenos: "Workouts", series: "Sets", rutinas: "Routines",
+  ejercicios: "Exercises", objetivos: "Goals", semanas: "Week", llamadas: "Calls", plan_secciones: "Plan",
 };
+const TIPO_EVENTO: Record<string, string> = { examen: "exam", entrega: "deadline", cita: "appointment", cancelado: "cancelled" };
 function describir(tabla: string, f: Fila, antes: Fila | null) {
   const n = NOMBRE_TABLA[tabla] ?? tabla;
-  if (tabla === "eventos") return `${n}: ${antes ? "cambiar" : "añadir"} «${f.titulo}» el ${f.fecha}${f.hora ? ` a las ${f.hora}${f.hasta ? `–${f.hasta}` : ""}` : " (todo el día)"}${f.tipo && f.tipo !== "otro" ? ` · ${f.tipo}` : ""}`;
-  if (tabla === "pesos") return `${n}: ${f.kg} kg el ${f.fecha}`;
-  if (tabla === "semanas") return `${n} del ${f.lunes}: foco «${f.foco}»`;
+  if (tabla === "eventos") return `${n}: ${antes ? "change" : "add"} "${f.titulo}" on ${f.fecha}${f.hora ? ` at ${f.hora}${f.hasta ? `–${f.hasta}` : ""}` : " (all day)"}${f.tipo && f.tipo !== "otro" ? ` · ${TIPO_EVENTO[f.tipo] ?? f.tipo}` : ""}`;
+  if (tabla === "pesos") return `${n}: ${f.kg} kg on ${f.fecha}`;
+  if (tabla === "semanas") return `${n} of ${f.lunes}: focus "${f.foco}"`;
   const nombre = f.titulo ?? f.texto ?? f.nombre ?? f.empresa ?? f.id;
-  return `${n}: ${antes ? "cambiar" : "añadir"} «${String(nombre).slice(0, 60)}»`;
+  return `${n}: ${antes ? "change" : "add"} "${String(nombre).slice(0, 60)}"`;
 }
 const rango = (b: Fila) => `${b.hora}${b.hasta ? `–${b.hasta}` : ""}`;
 const lista = (v: unknown) => (Array.isArray(v) ? v.join(" · ") : "");
@@ -480,28 +485,28 @@ function resumenDia(antes: Fila, despues: Fila): string[] {
   const vB = new Map((antes.bloques as Fila[]).map((b) => [b.id, b])), nB = new Map((despues.bloques as Fila[]).map((b) => [b.id, b]));
   for (const b of despues.bloques as Fila[]) {
     const v = vB.get(b.id);
-    if (!v) { out.push(`Añadir ${rango(b)} ${b.titulo}`); continue; }
+    if (!v) { out.push(`Add ${rango(b)} ${b.titulo}`); continue; }
     const partes: string[] = [];
     if (v.hora !== b.hora || (v.hasta ?? null) !== (b.hasta ?? null)) partes.push(`${rango(v)} → ${rango(b)}`);
-    if (v.titulo !== b.titulo) partes.push(`«${v.titulo}» → «${b.titulo}»`);
-    if (lista(v.detalles) !== lista(b.detalles)) partes.push(`detalles: ${lista(b.detalles) || "(ninguno)"}`);
+    if (v.titulo !== b.titulo) partes.push(`"${v.titulo}" → "${b.titulo}"`);
+    if (lista(v.detalles) !== lista(b.detalles)) partes.push(`details: ${lista(b.detalles) || "(none)"}`);
     if (partes.length) out.push(`${v.titulo !== b.titulo ? "" : b.titulo + ": "}${partes.join("; ")}`);
   }
-  for (const v of antes.bloques as Fila[]) if (!nB.has(v.id)) out.push(`Quitar ${rango(v)} ${v.titulo}`);
+  for (const v of antes.bloques as Fila[]) if (!nB.has(v.id)) out.push(`Remove ${rango(v)} ${v.titulo}`);
   const vC = new Map((antes.comidas as Fila[]).map((c) => [c.id, c]));
   for (const c of despues.comidas as Fila[]) {
     const v = vC.get(c.id);
-    const datos = `${c.texto} · ${c.kcal} kcal · ${c.proteina} g de proteína`;
-    if (!v) out.push(`Comidas de hoy, añadir ${c.hora} ${c.titulo}: ${datos}`);
-    else if (v.texto !== c.texto || v.kcal !== c.kcal || v.proteina !== c.proteina || v.titulo !== c.titulo) out.push(`Comidas de hoy, ${c.titulo}: ${datos}`);
-    else if (v.hora !== c.hora) out.push(`Comidas de hoy, ${c.titulo}: ${v.hora} → ${c.hora}`);
+    const datos = `${c.texto} · ${c.kcal} kcal · ${c.proteina} g protein`;
+    if (!v) out.push(`Meals › add ${c.hora} ${c.titulo}: ${datos}`);
+    else if (v.texto !== c.texto || v.kcal !== c.kcal || v.proteina !== c.proteina || v.titulo !== c.titulo) out.push(`Meals › ${c.titulo}: ${datos}`);
+    else if (v.hora !== c.hora) out.push(`Meals › ${c.titulo}: ${v.hora} → ${c.hora}`);
   }
-  for (const c of antes.comidas as Fila[]) if (!(despues.comidas as Fila[]).some((x) => x.id === c.id)) out.push(`Comidas de hoy, quitar ${c.titulo}`);
+  for (const c of antes.comidas as Fila[]) if (!(despues.comidas as Fila[]).some((x) => x.id === c.id)) out.push(`Meals › remove ${c.titulo}`);
   const todo = [...(despues.bloques as Fila[]), ...(despues.comidas as Fila[])];
   for (const [id, v] of Object.entries(despues.hechos as Fila)) {
     if ((antes.hechos as Fila)[id] === v) continue;
     const x = todo.find((y) => y.id === id);
-    if (x) out.push(`${v === true ? "Tachar" : "No lo voy a hacer"}: ${x.titulo}`);
+    if (x) out.push(`${v === true ? "Tick" : "Not doing"}: ${x.titulo}`);
   }
   return out;
 }
@@ -515,21 +520,21 @@ async function contexto(a: Asistente, viendo: string, hoy: string, ahora: string
     a.sb.from("agua").select("ml").eq("fecha", viendo).maybeSingle(),
     a.sb.from("ajustes").select("datos").maybeSingle(),
   ]);
-  const estado = (id: string) => (d.hechos[id] === true ? " [hecho]" : d.hechos[id] === "saltado" ? " [no lo hago]" : "");
+  const estado = (id: string) => (d.hechos[id] === true ? " [done]" : d.hechos[id] === "saltado" ? " [not doing it]" : "");
   const bloques = d.bloques.map((b: Fila) => `${b.id} ${rango(b)} ${b.titulo}${b.tipo ? ` (${b.tipo})` : ""}${estado(b.id)}${lista(b.detalles) ? ` — ${lista(b.detalles)}` : ""}`);
-  const comidas = d.comidas.map((c: Fila) => `${c.id} ${c.hora} ${c.titulo}: ${c.texto ?? ""} · ${c.kcal ?? "?"} kcal, ${c.proteina ?? "?"} g prot${estado(c.id)}`);
+  const comidas = d.comidas.map((c: Fila) => `${c.id} ${c.hora} ${c.titulo}: ${c.texto ?? ""} · ${c.kcal ?? "?"} kcal, ${c.proteina ?? "?"} g protein${estado(c.id)}`);
   const kcal = d.comidas.reduce((s: number, c: Fila) => s + (Number(c.kcal) || 0), 0), prot = d.comidas.reduce((s: number, c: Fila) => s + (Number(c.proteina) || 0), 0);
   const marcadas = marcas.data?.marcadas ?? {};
   const reglas = String(aj.data?.datos?.asistente?.reglas ?? "").trim();
-  const cual = viendo === hoy ? "hoy" : viendo === sumarDias(hoy, 1) ? "mañana" : viendo === sumarDias(hoy, -1) ? "ayer" : DIAS[isodow(viendo) % 7] + " " + viendo;
-  return `${reglas ? `Reglas del usuario:\n${reglas}\n\n` : ""}Hoy es ${DIAS[isodow(hoy) % 7]} ${hoy} y son las ${ahora} (el día empieza a las 5:00).
-Está viendo en la app: ${cual} (${viendo}).${d.existe ? "" : " Ese día aún no está creado: esto es su plantilla."}
-Bloques (id hora título — detalles):
-${bloques.join("\n") || "(ninguno)"}
-Comidas de ese día (total ${kcal} kcal, ${prot} g de proteína):
-${comidas.join("\n") || "(ninguna)"}
-Casillas (id nombre): ${cas.map((h) => `${h.id} ${h.nombre}${marcadas[h.id] === true ? " [hecha]" : ""}`).join(" · ") || "(ninguna)"}
-Agua: ${agua.data?.ml ?? 0} ml.${d.tres?.length ? `\nLas 3: ${d.tres.map((t: Fila) => `${t.texto} (${t.estado})`).join(" · ")}` : ""}`;
+  const cual = viendo === hoy ? "today" : viendo === sumarDias(hoy, 1) ? "tomorrow" : viendo === sumarDias(hoy, -1) ? "yesterday" : DIAS[isodow(viendo) % 7] + " " + viendo;
+  return `${reglas ? `User's rules (written in Spanish):\n${reglas}\n\n` : ""}Today is ${DIAS[isodow(hoy) % 7]} ${hoy} and the time is ${ahora} (the day starts at 5:00).
+They are viewing in the app: ${cual} (${viendo}).${d.existe ? "" : " That day does not exist yet: this is its template."}
+Blocks (id time title — details):
+${bloques.join("\n") || "(none)"}
+Meals that day (total ${kcal} kcal, ${prot} g protein):
+${comidas.join("\n") || "(none)"}
+Checkboxes (id name): ${cas.map((h) => `${h.id} ${h.nombre}${marcadas[h.id] === true ? " [done]" : ""}`).join(" · ") || "(none)"}
+Water: ${agua.data?.ml ?? 0} ml.${d.tres?.length ? `\nTop 3: ${d.tres.map((t: Fila) => `${t.texto} (${t.estado})`).join(" · ")}` : ""}`;
 }
 
 // Historial para Claude: empieza por el usuario y alterna (dos seguidos del mismo se juntan)
@@ -538,7 +543,7 @@ function historial(filas: Fila[]) {
   for (const f of filas) {
     const role = f.rol === "usuario" ? "user" : "assistant";
     if (!msgs.length && role === "assistant") continue;
-    const nota = f.estado === "aplicada" ? " [aplicado]" : f.estado === "cancelada" ? " [cancelado: no se guardó]" : f.estado === "pendiente" ? " [sin aplicar todavía]" : "";
+    const nota = f.estado === "aplicada" ? " [applied]" : f.estado === "cancelada" ? " [cancelled: not saved]" : f.estado === "pendiente" ? " [not applied yet]" : "";
     const texto = String(f.texto) + (role === "assistant" ? nota : "");
     const ult = msgs[msgs.length - 1];
     if (ult?.role === role) ult.content += "\n" + texto;
@@ -557,13 +562,13 @@ async function gastoMes(sb: SupabaseClient) {
 // Aplicar una propuesta: se repite cada paso sobre los datos de ahora (con las mismas reglas: lo tachado sigue intocable)
 async function aplicar(sb: SupabaseClient, uid: string, id: number) {
   const { data: m } = await sb.from("chat_mensajes").select("id, propuesta, estado").eq("id", id).maybeSingle();
-  if (!m?.propuesta) return responder({ ok: false, error: "sin_propuesta", mensaje: "No encuentro esa propuesta." }, 404);
-  if (m.estado !== "pendiente") return responder({ ok: false, error: "ya_resuelta", mensaje: m.estado === "aplicada" ? "Ya estaba aplicada." : "Esa propuesta ya no vale." }, 409);
+  if (!m?.propuesta) return responder({ ok: false, error: "sin_propuesta", mensaje: "I cannot find that proposal." }, 404);
+  if (m.estado !== "pendiente") return responder({ ok: false, error: "ya_resuelta", mensaje: m.estado === "aplicada" ? "It was already applied." : "That proposal is no longer valid." }, 409);
   const a = new Asistente(sb, uid, false);
   const errores: string[] = [];
   for (const op of (m.propuesta.ops ?? []) as { h: string; e: Fila }[]) {
     const res = await a.usar(op.h, op.e);
-    if (/^(Error|No )/.test(res)) errores.push(res);
+    if (/^(Error|Not saved)/.test(res)) errores.push(res);
   }
   const estado = errores.length && !a.hecho.length ? "fallida" : "aplicada";
   await sb.from("chat_mensajes").update({ estado }).eq("id", id);
@@ -572,18 +577,18 @@ async function aplicar(sb: SupabaseClient, uid: string, id: number) {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
-  if (req.method !== "POST") return responder({ error: "metodo", mensaje: "Solo POST." }, 405);
+  if (req.method !== "POST") return responder({ error: "metodo", mensaje: "POST only." }, 405);
 
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
   });
   const { data: usuario } = await sb.auth.getUser();
-  if (!usuario?.user) return responder({ error: "sin_sesion", mensaje: "Inicia sesión otra vez." }, 401);
+  if (!usuario?.user) return responder({ error: "sin_sesion", mensaje: "Sign in again." }, 401);
   const dueno = Deno.env.get("DUENO_ID");
-  if (dueno && usuario.user.id !== dueno) return responder({ error: "no_permitido", mensaje: "Esta cuenta no puede usar el asistente." }, 403);
+  if (dueno && usuario.user.id !== dueno) return responder({ error: "no_permitido", mensaje: "This account cannot use the assistant." }, 403);
 
   let cuerpo: Fila;
-  try { cuerpo = await req.json(); } catch { return responder({ error: "json", mensaje: "Petición mal formada." }, 400); }
+  try { cuerpo = await req.json(); } catch { return responder({ error: "json", mensaje: "Malformed request." }, 400); }
   if (cuerpo.solo_gasto) return responder({ ok: true, gasto_mes: await gastoMes(sb) });
   if (cuerpo.aplicar != null) return await aplicar(sb, usuario.user.id, Number(cuerpo.aplicar));
   if (cuerpo.cancelar != null) {
@@ -591,13 +596,13 @@ Deno.serve(async (req) => {
     return responder({ ok: true, estado: "cancelada" });
   }
   if (!Deno.env.get("ANTHROPIC_API_KEY")) {
-    return responder({ error: "falta_clave", mensaje: "Falta la clave de Claude: añade el secreto ANTHROPIC_API_KEY en Supabase." }, 503);
+    return responder({ error: "falta_clave", mensaje: "The Claude key is missing: add the ANTHROPIC_API_KEY secret in Supabase." }, 503);
   }
 
   const mensaje = String(cuerpo.mensaje ?? "").trim().slice(0, 2000);
   const viendo = String(cuerpo.fecha ?? ""), hoy = FECHA.test(String(cuerpo.hoy)) ? String(cuerpo.hoy) : viendo, ahora = hora(cuerpo.ahora);
   const conversacion = String(cuerpo.conversacion ?? "").slice(0, 64);
-  if (!mensaje || !FECHA.test(viendo) || !ahora || !conversacion) return responder({ error: "datos", mensaje: "Falta el mensaje, la fecha, la hora o la conversación." }, 400);
+  if (!mensaje || !FECHA.test(viendo) || !ahora || !conversacion) return responder({ error: "datos", mensaje: "Missing message, date, time or conversation." }, 400);
 
   // Guardar lo que has escrito y traer los últimos mensajes (este incluido)
   const { error: errG } = await sb.from("chat_mensajes").insert({ user_id: usuario.user.id, conversacion, rol: "usuario", texto: mensaje });
@@ -626,11 +631,11 @@ Deno.serve(async (req) => {
         messages: mensajes,
       } as never);
       entrada += r.usage?.input_tokens ?? 0; salida += r.usage?.output_tokens ?? 0;
-      if (r.stop_reason === "refusal") { texto = "Eso no lo puedo hacer. Escríbelo de otra forma."; break; }
+      if (r.stop_reason === "refusal") { texto = "I can't do that. Try putting it another way."; break; }
       const textos = r.content.filter((b: Fila) => b.type === "text").map((b: Fila) => b.text).join("\n").trim();
       const usos = r.content.filter((b: Fila) => b.type === "tool_use");
       if (r.stop_reason !== "tool_use" || !usos.length) {
-        texto = textos || (r.stop_reason === "max_tokens" ? "La respuesta se ha cortado. Pídemelo por partes." : "");
+        texto = textos || (r.stop_reason === "max_tokens" ? "The reply was cut off. Ask me in smaller parts." : "");
         break;
       }
       mensajes.push({ role: "assistant", content: r.content });
@@ -638,17 +643,17 @@ Deno.serve(async (req) => {
       for (const u of usos) {
         const res = usadas < MAX_HERRAMIENTAS
           ? await a.usar(u.name, u.input ?? {})
-          : `No hecho: ya van ${MAX_HERRAMIENTAS} acciones en este mensaje. Dile al usuario lo que falta y que te lo pida en otro mensaje.`;
+          : `Not done: ${MAX_HERRAMIENTAS} actions already used in this message. Tell the user what is left and ask them to send it in another message.`;
         usadas++;
         resultados.push({ type: "tool_result", tool_use_id: u.id, content: res, ...(res.startsWith("Error") ? { is_error: true } : {}) });
       }
       mensajes.push({ role: "user", content: resultados });
     }
   } catch (e) {
-    const msg = e instanceof Anthropic.AuthenticationError ? "La clave de Claude no es válida. Revisa el secreto ANTHROPIC_API_KEY."
-      : e instanceof Anthropic.RateLimitError ? "Claude está saturado ahora mismo. Prueba en un minuto."
-      : e instanceof Anthropic.APIError ? `Claude ha fallado (${e.status ?? "sin conexión"}): ${e.message}`
-      : `Algo ha fallado: ${e instanceof Error ? e.message : String(e)}`;
+    const msg = e instanceof Anthropic.AuthenticationError ? "The Claude key is not valid. Check the ANTHROPIC_API_KEY secret."
+      : e instanceof Anthropic.RateLimitError ? "Claude is busy right now. Try again in a minute."
+      : e instanceof Anthropic.APIError ? `Claude failed (${e.status ?? "no connection"}): ${e.message}`
+      : `Something went wrong: ${e instanceof Error ? e.message : String(e)}`;
     await sb.from("chat_mensajes").insert({ user_id: usuario.user.id, conversacion, rol: "asistente", texto: msg, entrada, salida });
     return responder({ ok: false, error: "claude", mensaje: msg, gasto_mes: await gastoMes(sb) }, 502);
   }
@@ -662,7 +667,7 @@ Deno.serve(async (req) => {
   }
   lineas.push(...a.resumen);
   const propuesta = a.ops.length && lineas.length ? { ops: a.ops, resumen: lineas, tocado: [...a.tocado] } : null;
-  if (!texto) texto = propuesta ? "Te propongo esto:" : "No sé qué responder a eso. ¿Me lo dices de otra forma?";
+  if (!texto) texto = propuesta ? "Here is my proposal:" : "I'm not sure how to answer that. Could you put it another way?";
   const { data: fila } = await sb.from("chat_mensajes").insert({
     user_id: usuario.user.id, conversacion, rol: "asistente", texto, entrada, salida,
     propuesta, estado: propuesta ? "pendiente" : null,

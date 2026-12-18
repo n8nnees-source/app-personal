@@ -23,11 +23,11 @@ const repintar = () => document.querySelectorAll('[data-calgym]').forEach(pintar
 export function pintarCalGym(el) {
   if (!el) return;
   el.onclick = alHacerClic;   // propiedad (no addEventListener): al repintar no se acumulan
-  if (!entrenos) { el.innerHTML = '<p class="vacio">Cargando el calendario…</p>'; if (!cargando) recargarCalGym(); return; }
+  if (!entrenos) { el.innerHTML = '<p class="vacio">Loading the calendar…</p>'; if (!cargando) recargarCalGym(); return; }
   el.innerHTML = html();
 }
 
-const nombreRutina = id => rutinas.find(r => r.id === id)?.nombre ?? (id ? id[0].toUpperCase() + id.slice(1) : 'Entreno');
+const nombreRutina = id => rutinas.find(r => r.id === id)?.nombre ?? (id ? id[0].toUpperCase() + id.slice(1) : 'Workout');
 
 // Racha: semanas seguidas (de lunes a domingo) con al menos un entreno. La semana en curso no rompe la racha si aún no has ido.
 function racha(dias) {
@@ -58,17 +58,17 @@ function html() {
       const es = porDia.get(f), fin = es && terminado(f);
       const cl = `cg-d${es ? (fin ? ' si' : ' medias') : ''}${f === hoy ? ' hoy' : ''}`;
       celdas += es
-        ? `<button type="button" class="${cl}" data-acc="cg-dia" data-f="${f}" aria-label="${d} de ${MESES[m]}: ${esc(es.map(x => nombreRutina(x.rutina)).join(' y '))}${fin ? '' : ', a medias'}"></button>`
-        : `<span class="${cl}"${f === hoy ? ' aria-label="Hoy"' : ''}></span>`;
+        ? `<button type="button" class="${cl}" data-acc="cg-dia" data-f="${f}" aria-label="${d} ${MESES[m]}: ${esc(es.map(x => nombreRutina(x.rutina)).join(' and '))}${fin ? '' : ', unfinished'}"></button>`
+        : `<span class="${cl}"${f === hoy ? ' aria-label="Today"' : ''}></span>`;
     }
     return `<div class="cg-mes"><p class="cg-nombre">${MESES_CORTOS[m]}</p><div class="cg-rejilla">${huecos}${celdas}</div></div>`;
   }).join('');
   return `<div class="tarjeta-cab cg-cab">
-      <button type="button" class="flecha" data-acc="cg-anio" data-d="-1" aria-label="Año anterior" ${hayAntes ? '' : 'disabled'}>${flechaSVG(FLECHA_IZQ)}</button>
+      <button type="button" class="flecha" data-acc="cg-anio" data-d="-1" aria-label="Previous year" ${hayAntes ? '' : 'disabled'}>${flechaSVG(FLECHA_IZQ)}</button>
       <h2 class="cg-anio">${anio}</h2>
-      <button type="button" class="flecha" data-acc="cg-anio" data-d="1" aria-label="Año siguiente" ${hayDespues ? '' : 'disabled'}>${flechaSVG(FLECHA_DER)}</button>
+      <button type="button" class="flecha" data-acc="cg-anio" data-d="1" aria-label="Next year" ${hayDespues ? '' : 'disabled'}>${flechaSVG(FLECHA_DER)}</button>
     </div>
-    <p class="cg-cifras"><b>${num(delAnio)}</b> ${delAnio === 1 ? 'día' : 'días'} · racha <b>${num(r)}</b> ${r === 1 ? 'semana' : 'semanas'} · <b>${num(semana)}</b> esta semana</p>
+    <p class="cg-cifras"><b>${num(delAnio)}</b> ${delAnio === 1 ? 'day' : 'days'} · streak <b>${num(r)}</b> ${r === 1 ? 'week' : 'weeks'} · <b>${num(semana)}</b> this week</p>
     <div class="cg-meses">${meses}</div>`;
 }
 
@@ -84,8 +84,8 @@ async function abrirDia(f) {
   const es = entrenos.filter(e => e.fecha === f);
   if (!es.length) return;
   const dlg = document.getElementById('dlg'), d = deISO(f);
-  const titulo = `${DIAS[(d.getDay() + 6) % 7]} ${d.getDate()} de ${MESES[d.getMonth()]}`;
-  dlg.innerHTML = `<div class="form cg-ver"><h2>${esc(titulo)}</h2><p class="vacio">Cargando…</p></div>`;
+  const titulo = `${DIAS[(d.getDay() + 6) % 7]} ${d.getDate()} ${MESES[d.getMonth()]}`;
+  dlg.innerHTML = `<div class="form cg-ver"><h2>${esc(titulo)}</h2><p class="vacio">Loading…</p></div>`;
   dlg.showModal();
   const series = await leer('series', { filtro: q => q.in('entreno', es.map(e => e.id)).order('orden').order('n'), cache: 'calgym:series' });
   if (!dlg.open) return;
@@ -96,17 +96,17 @@ async function abrirDia(f) {
     const trabajo = mias.filter(s => s.tipo !== 'calentamiento');
     const vol = trabajo.reduce((t, s) => t + Number(s.kg || 0) * Number(s.reps || 0), 0);
     const dur = duracion(e.inicio, e.fin);
-    const datos = [dur ?? (e.fin ? null : 'sin terminar'), `${trabajo.length} ${trabajo.length === 1 ? 'serie' : 'series'}`, vol ? `${num(vol)} kg` : null].filter(Boolean).join(' · ');
+    const datos = [dur ?? (e.fin ? null : 'unfinished'), `${trabajo.length} ${trabajo.length === 1 ? 'set' : 'sets'}`, vol ? `${num(vol)} kg` : null].filter(Boolean).join(' · ');
     return `<section class="cg-entreno">
       <h3>${esc(nombreRutina(e.rutina))}</h3>
-      <p class="etiqueta">${esc(datos)}${e.fuente === 'hevy' ? ' · de Hevy' : ''}</p>
+      <p class="etiqueta">${esc(datos)}${e.fuente === 'hevy' ? ' · from Hevy' : ''}</p>
       ${porEj.length ? `<ol class="cg-ejs">${porEj.map(g => `<li><span class="cg-ej">${esc(g.nombre)}</span>
         <span class="cg-series">${g.series.map(s => `<span class="${s.tipo === 'calentamiento' ? 'tenue' : ''}">${kgT(s.kg)} × ${s.reps ?? '—'}${s.tipo === 'fallo' ? ' F' : ''}</span>`).join(' · ')}</span></li>`).join('')}</ol>`
-        : '<p class="vacio">Sin series apuntadas.</p>'}
+        : '<p class="vacio">No sets logged.</p>'}
     </section>`;
   }).join('');
   dlg.innerHTML = `<div class="form cg-ver"><h2>${esc(titulo)}</h2>${bloques}
-    <div class="form-botones"><span class="hueco"></span><button type="button" class="btn main" data-x="cerrar">Cerrar</button></div></div>`;
+    <div class="form-botones"><span class="hueco"></span><button type="button" class="btn main" data-x="cerrar">Close</button></div></div>`;
   dlg.querySelector('[data-x=cerrar]').addEventListener('click', () => dlg.close());
 }
 

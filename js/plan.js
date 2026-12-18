@@ -52,12 +52,12 @@ function pintar() {
   raiz.classList.remove('entrando');
   const dieta = secciones.filter(s => s.tipo !== 'entreno'), notasEntreno = secciones.filter(s => s.tipo === 'entreno');
   const r = rutinas.find(x => x.id === hoyToca);
-  const derecha = `<div class="seg" role="group" aria-label="Qué ver">
-      <button type="button" data-acc="vista" data-v="comidas" aria-pressed="${vista === 'comidas'}">Comidas</button>
-      <button type="button" data-acc="vista" data-v="entreno" aria-pressed="${vista === 'entreno'}">Entreno</button>
+  const derecha = `<div class="seg" role="group" aria-label="What to show">
+      <button type="button" data-acc="vista" data-v="comidas" aria-pressed="${vista === 'comidas'}">Meals</button>
+      <button type="button" data-acc="vista" data-v="entreno" aria-pressed="${vista === 'entreno'}">Training</button>
     </div>`;
   raiz.innerHTML = `<div class="pagina">
-    ${cabeceraGrande('Plan', r ? `hoy toca ${esc(r.nombre)}` : `${dieta.length} ${dieta.length === 1 ? 'sección' : 'secciones'} de comidas · ${rutinas.length} ${rutinas.length === 1 ? 'rutina' : 'rutinas'}`, derecha)}
+    ${cabeceraGrande('Plan', r ? `today: ${esc(r.nombre)}` : `${dieta.length} meal ${dieta.length === 1 ? 'section' : 'sections'} · ${rutinas.length} ${rutinas.length === 1 ? 'routine' : 'routines'}`, derecha)}
     ${vista === 'comidas' ? vistaComidas(dieta) : vistaEntreno(notasEntreno)}
   </div>`;
   pintarCalGym(raiz.querySelector('[data-calgym]'));
@@ -66,35 +66,35 @@ function pintar() {
 
 function tarjetaSeccion(s) {
   return `<section class="tarjeta ap plan-sec">
-    <div class="tarjeta-cab"><h2>${esc(s.titulo)}</h2><button type="button" class="editar" data-acc="editar-sec" data-id="${esc(s.id)}" aria-label="Editar ${esc(s.titulo)}">${ICONO_EDITAR}</button></div>
+    <div class="tarjeta-cab"><h2>${esc(s.titulo)}</h2><button type="button" class="editar" data-acc="editar-sec" data-id="${esc(s.id)}" aria-label="Edit ${esc(s.titulo)}">${ICONO_EDITAR}</button></div>
     <div class="texto-plan">${texto(s.contenido)}</div>
   </section>`;
 }
 
 function vistaComidas(dieta) {
   return `<div class="rejilla-areas">
-    ${dieta.length ? dieta.map(tarjetaSeccion).join('') : '<section class="tarjeta ap"><p class="vacio">Aún no hay plan de comidas. Pídele a Claude que lo pase a Supabase o añade una sección.</p></section>'}
+    ${dieta.length ? dieta.map(tarjetaSeccion).join('') : '<section class="tarjeta ap"><p class="vacio">No meal plan yet. Ask Claude to move it to Supabase or add a section.</p></section>'}
   </div>
-  <div class="acciones"><button type="button" class="boton peq" data-acc="nueva-sec" data-tipo="dieta">Añadir sección de comidas</button></div>`;
+  <div class="acciones"><button type="button" class="boton peq" data-acc="nueva-sec" data-tipo="dieta">Add meal section</button></div>`;
 }
 
 function vistaEntreno(notas) {
-  return `<section class="tarjeta ap cal-gym" data-calgym aria-label="Calendario del gimnasio"></section>
+  return `<section class="tarjeta ap cal-gym" data-calgym aria-label="Gym calendar"></section>
   <div class="rejilla-areas">
     ${rutinas.map(r => `<section class="tarjeta ap rutina${r.id === hoyToca ? ' hoy-toca' : ''}">
-      <div class="tarjeta-cab"><h2>${esc(r.nombre)}</h2><span class="fila-der">${r.id === hoyToca ? '<span class="tipo-pill t-examen">Hoy toca</span>' : ''}<button type="button" class="editar" data-acc="editar-rutina" data-id="${esc(r.id)}" aria-label="Editar ${esc(r.nombre)}">${ICONO_EDITAR}</button></span></div>
+      <div class="tarjeta-cab"><h2>${esc(r.nombre)}</h2><span class="fila-der">${r.id === hoyToca ? '<span class="tipo-pill t-examen">Today</span>' : ''}<button type="button" class="editar" data-acc="editar-rutina" data-id="${esc(r.id)}" aria-label="Edit ${esc(r.nombre)}">${ICONO_EDITAR}</button></span></div>
       ${r.notas ? `<p class="etiqueta">${esc(r.notas)}</p>` : ''}
       ${r.ejercicios.length ? `<ol class="ejercicios">${r.ejercicios.map(e => `<li>
           <span class="ej-n">${esc(e.nombre)}</span>
           <span class="ej-s">${esc([e.series && e.reps ? `${e.series} × ${e.reps}` : e.series || e.reps || '', e.descanso].filter(Boolean).join(' · '))}</span>
           ${e.notas ? `<span class="ej-notas">${esc(e.notas)}</span>` : ''}
-        </li>`).join('')}</ol>` : '<p class="vacio">Sin ejercicios.</p>'}
-      <div class="acciones"><button type="button" class="boton peq${r.id === hoyToca ? ' principal-b' : ''}" data-acc="gym" data-id="${esc(r.id)}">Empezar ${esc(r.nombre)}</button></div>
-    </section>`).join('') || '<section class="tarjeta ap"><p class="vacio">Aún no hay rutinas. Pídele a Claude que pase tu rutina a Supabase o añade una.</p></section>'}
+        </li>`).join('')}</ol>` : '<p class="vacio">No exercises.</p>'}
+      <div class="acciones"><button type="button" class="boton peq${r.id === hoyToca ? ' principal-b' : ''}" data-acc="gym" data-id="${esc(r.id)}">Start ${esc(r.nombre)}</button></div>
+    </section>`).join('') || '<section class="tarjeta ap"><p class="vacio">No routines yet. Ask Claude to move your routine to Supabase or add one.</p></section>'}
     ${notas.map(tarjetaSeccion).join('')}
   </div>
-  <div class="acciones"><button type="button" class="boton peq" data-acc="nueva-rutina">Añadir rutina</button>
-    <button type="button" class="enlace" data-acc="nueva-sec" data-tipo="entreno">Añadir notas de entreno</button></div>`;
+  <div class="acciones"><button type="button" class="boton peq" data-acc="nueva-rutina">Add routine</button>
+    <button type="button" class="enlace" data-acc="nueva-sec" data-tipo="entreno">Add training notes</button></div>`;
 }
 
 // ---------- Acciones ----------
@@ -112,10 +112,10 @@ function alHacerClic(e) {
 
 function formSeccion(s, tipo = 'dieta') {
   abrirFormulario({
-    titulo: s ? 'Editar sección' : 'Nueva sección',
+    titulo: s ? 'Edit section' : 'New section',
     campos: [
-      { nombre: 'titulo', etiqueta: 'Título', valor: s?.titulo || '', obligatorio: true },
-      { nombre: 'contenido', etiqueta: 'Contenido (las líneas que empiezan por «- » salen como lista)', tipo: 'textarea', filas: 10, valor: s?.contenido || '' },
+      { nombre: 'titulo', etiqueta: 'Title', valor: s?.titulo || '', obligatorio: true },
+      { nombre: 'contenido', etiqueta: 'Content (lines starting with "- " show as a list)', tipo: 'textarea', filas: 10, valor: s?.contenido || '' },
     ],
     alGuardar: v => {
       const fila = { id: s?.id || nuevoId('sec'), tipo: s?.tipo || tipo, titulo: v.titulo, contenido: v.contenido, orden: s?.orden ?? secciones.length + 1 };
@@ -137,11 +137,11 @@ function deLinea(l) {
 
 function formRutina(r) {
   abrirFormulario({
-    titulo: r ? 'Editar rutina' : 'Nueva rutina',
+    titulo: r ? 'Edit routine' : 'New routine',
     campos: [
-      { nombre: 'nombre', etiqueta: 'Nombre', valor: r?.nombre || '', obligatorio: true },
-      { nombre: 'notas', etiqueta: 'Notas (opcional)', valor: r?.notas || '' },
-      { nombre: 'ejercicios', etiqueta: 'Ejercicios, uno por línea: Nombre · 4 × 8-10 · 2 min · nota', tipo: 'lineas', filas: 10, valor: (r?.ejercicios || []).map(aLinea) },
+      { nombre: 'nombre', etiqueta: 'Name', valor: r?.nombre || '', obligatorio: true },
+      { nombre: 'notas', etiqueta: 'Notes (optional)', valor: r?.notas || '' },
+      { nombre: 'ejercicios', etiqueta: 'Exercises, one per line: Name · 4 × 8-10 · 2 min · note', tipo: 'lineas', filas: 10, valor: (r?.ejercicios || []).map(aLinea) },
     ],
     alGuardar: v => {
       const fila = { id: r?.id || nuevoId('rut'), nombre: v.nombre, notas: v.notas || '', ejercicios: v.ejercicios.map(deLinea), orden: r?.orden ?? rutinas.length + 1 };

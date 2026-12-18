@@ -42,9 +42,9 @@ $('#form-login').addEventListener('submit', async e => {
     entrar();
   } catch (ex) {
     err.hidden = false;
-    err.textContent = !navigator.onLine ? 'Sin conexión: para entrar la primera vez necesitas internet.'
-      : /invalid login/i.test(ex.message) ? 'Correo o contraseña incorrectos.'
-      : 'No se ha podido entrar: ' + ex.message;
+    err.textContent = !navigator.onLine ? 'Offline: you need internet to sign in the first time.'
+      : /invalid login/i.test(ex.message) ? 'Wrong email or password.'
+      : 'Could not sign in: ' + ex.message;
   } finally {
     boton.disabled = false;
   }
@@ -115,7 +115,7 @@ document.addEventListener('visibilitychange', () => {
 // La ciudad sale de ajustes.datos.ciudad (Supabase): ningún dato personal en el código.
 let ciudad = '';
 function pintarFecha() {
-  const d = new Date(), hora = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const d = new Date(), hora = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const h = -d.getTimezoneOffset() / 60, gmt = `GMT${h >= 0 ? '+' : '−'}${Math.abs(h)}`;
   $('#fecha-cab').textContent = `${ciudad ? '+ ' + ciudad + ' · ' : ''}${hora} (${gmt})`;
 }
@@ -124,8 +124,8 @@ setInterval(pintarFecha, 1000);
 
 // Aviso pequeño arriba: guardado / guardando / sin conexión
 const TEXTOS = {
-  ok: '', guardando: 'Guardando…', reintentando: 'No se ha podido guardar: reintentando…',
-  sin_conexion: 'Sin conexión: se guardará al volver', error: 'Un cambio no se ha podido guardar. Recarga la app.',
+  ok: '', guardando: 'Saving…', reintentando: 'Could not save: retrying…',
+  sin_conexion: 'Offline: it will save when you are back online', error: 'A change could not be saved. Reload the app.',
 };
 alCambiarEstado(e => {
   const el = $('#estado');

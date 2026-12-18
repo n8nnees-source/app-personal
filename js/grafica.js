@@ -23,13 +23,13 @@ export function dibujar(raiz) {
 
 const fechaCorta = iso => { const d = deISO(iso); return `${d.getDate()} ${MESES_CORTOS[d.getMonth()]}`; };
 
-// o: { puntos: [{x: 'AAAA-MM-DD', y}], linea: [{x, y, texto?}], formato: v => '72,4 kg', alto, etiqueta }
+// o: { puntos: [{x: 'AAAA-MM-DD', y}], linea: [{x, y, texto?}], formato: v => '72,4 kg', alto, etiqueta, meta?: línea a trazos }
 function svg(o, W) {
-  const { puntos = [], linea = [], formato = String, alto: H = 180, etiqueta = '' } = o;
+  const { puntos = [], linea = [], formato = String, alto: H = 180, etiqueta = '', meta = null } = o;
   const todos = [...puntos, ...linea];
   if (!todos.length) return '';
   const izq = 46, der = 10, arr = 10, abj = 26;
-  const ts = todos.map(p => deISO(p.x).getTime()), ys = todos.map(p => p.y);
+  const ts = todos.map(p => deISO(p.x).getTime()), ys = [...todos.map(p => p.y), ...(meta == null ? [] : [meta])];
   let x0 = Math.min(...ts), x1 = Math.max(...ts);
   if (x0 === x1) { x0 -= 3 * 864e5; x1 += 3 * 864e5; }
   let y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -53,7 +53,7 @@ function svg(o, W) {
   const zonas = ln.map(p => `<circle class="zona" cx="${r(X(p.x))}" cy="${r(Y(p.y))}" r="14"><title>${esc(p.texto || fechaCorta(p.x))}: ${esc(formato(p.y))}</title></circle>`).join('');
   const ult = ln[ln.length - 1];
   return `<svg class="grafica-viva" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(etiqueta)}">
-    ${rejilla}${ejeX}${sueltos}
+    ${rejilla}${ejeX}${meta == null ? '' : `<line class="graf-meta" x1="${izq}" x2="${W - der}" y1="${r(Y(meta))}" y2="${r(Y(meta))}"/>`}${sueltos}
     ${ln.length > 1 ? `<path class="graf-linea" pathLength="1" d="${camino}"/>` : ''}
     ${puntos.length ? '' : marcas}
     ${ult ? `<circle class="graf-punto" cx="${r(X(ult.x))}" cy="${r(Y(ult.y))}" r="4"/>` : ''}

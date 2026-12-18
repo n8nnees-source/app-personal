@@ -6,8 +6,8 @@ import { esc, nuevoId, num, abrirFormulario, cabeceraGrande, ICONO_EDITAR, CHECK
 import { entrada, ajustarTitulo } from './movimiento.js';
 
 // Áreas que salen siempre (aunque estén vacías), en este orden; si hay otras en la tabla, van detrás
-const AREAS = [['fisico', 'Físico'], ['negocio', 'Negocio'], ['estudios', 'Estudios'], ['habitos', 'Hábitos']];
-const TIPOS = [['casilla', 'Hecho o no'], ['contador', 'Cifra que sube (con − y +)'], ['peso', 'Peso (kilos a los que llegar)']];
+const AREAS = [['fisico', 'Physical'], ['negocio', 'Business'], ['estudios', 'Studies'], ['habitos', 'Habits']];
+const TIPOS = [['casilla', 'Done or not'], ['contador', 'Number that goes up (with − and +)'], ['peso', 'Weight (kilos to reach)']];
 let raiz = null, objetivos = [], pesos = [];
 
 export async function montar(el) {
@@ -46,16 +46,16 @@ function hasta() {
   const f = objetivos.map(o => o.fecha_limite).filter(Boolean).sort().pop();
   if (!f) return '';
   const d = deISO(f);
-  return `hasta ${MESES[d.getMonth()]} de ${d.getFullYear()}`;
+  return `until ${MESES[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 // ---------- Pintar ----------
 function pintar() {
   raiz.classList.remove('entrando');
   const hechos = objetivos.filter(o => avance(o) >= 1).length;
-  const estado = objetivos.length ? `${hechos} de ${objetivos.length} hechos${hasta() ? ' · ' + hasta() : ''}` : 'aún no hay objetivos';
+  const estado = objetivos.length ? `${hechos} of ${objetivos.length} done${hasta() ? ' · ' + hasta() : ''}` : 'no goals yet';
   raiz.innerHTML = `<div class="pagina">
-    ${cabeceraGrande('Objetivos', esc(estado), '<button type="button" class="boton peq principal-b" data-acc="nuevo">Añadir objetivo</button>')}
+    ${cabeceraGrande('Goals', esc(estado), '<button type="button" class="boton peq principal-b" data-acc="nuevo">Add goal</button>')}
     ${tarjetaResumen()}
     <div class="rejilla-areas">${areas().map(tarjetaArea).join('')}</div>
   </div>`;
@@ -65,7 +65,7 @@ function pintar() {
 function tarjetaResumen() {
   const total = Math.round(100 * media(objetivos));
   return `<section class="tarjeta ap resumen-obj">
-    <div><p class="cifra-semana"><span data-contar="${total}">${total}</span><span class="tenue">%</span></p><p class="etiqueta">del total, contando lo que llevas de cada uno</p></div>
+    <div><p class="cifra-semana"><span data-contar="${total}">${total}</span><span class="tenue">%</span></p><p class="etiqueta">of the total, counting your progress on each one</p></div>
     <ul class="areas-barras">${areas().map(a => {
       const l = objetivos.filter(o => o.area === a), p = media(l);
       return `<li><span>${esc(nombreArea(a))}</span><div class="barra" aria-hidden="true"><i style="--p:${p.toFixed(3)}"></i></div><span class="etiqueta">${l.length ? Math.round(100 * p) + ' %' : '—'}</span></li>`;
@@ -76,24 +76,24 @@ function tarjetaResumen() {
 function textoCifra(o) {
   if (o.tipo === 'peso') {
     const act = pesos[pesos.length - 1];
-    return `${act ? num(act.kg, 1) + ' kg' : 'sin pesos'} → ${o.meta != null ? num(o.meta, 1) + ' kg' : '?'}`;
+    return `${act ? num(act.kg, 1) + ' kg' : 'no weights'} → ${o.meta != null ? num(o.meta, 1) + ' kg' : '?'}`;
   }
-  return `${num(o.cuenta, 1)}${o.meta ? ' de ' + num(o.meta, 1) : ''}${o.unidad ? ' ' + o.unidad : ''}`;
+  return `${num(o.cuenta, 1)}${o.meta ? ' of ' + num(o.meta, 1) : ''}${o.unidad ? ' ' + o.unidad : ''}`;
 }
 
 function filaObjetivo(o) {
   const p = avance(o), h = p >= 1;
   const control = o.tipo === 'contador'
-    ? `<span class="obj-cont"><button type="button" class="mini" data-acc="contar" data-id="${esc(o.id)}" data-d="-1" aria-label="Quitar">−</button><button type="button" class="mini" data-acc="contar" data-id="${esc(o.id)}" data-d="1" aria-label="Sumar">+</button></span>`
-    : `<button type="button" class="bl-check" data-acc="tachar" data-id="${esc(o.id)}" aria-pressed="${h}" aria-label="${h ? 'Desmarcar' : 'Marcar como hecho'}: ${esc(o.texto)}"><span class="bl-c">${CHECK}</span></button>`;
-  const limite = o.fecha_limite ? (() => { const d = deISO(o.fecha_limite); return `antes del ${d.getDate()} de ${MESES[d.getMonth()]}`; })() : '';
+    ? `<span class="obj-cont"><button type="button" class="mini" data-acc="contar" data-id="${esc(o.id)}" data-d="-1" aria-label="Remove">−</button><button type="button" class="mini" data-acc="contar" data-id="${esc(o.id)}" data-d="1" aria-label="Add">+</button></span>`
+    : `<button type="button" class="bl-check" data-acc="tachar" data-id="${esc(o.id)}" aria-pressed="${h}" aria-label="${h ? 'Unmark' : 'Mark as done'}: ${esc(o.texto)}"><span class="bl-c">${CHECK}</span></button>`;
+  const limite = o.fecha_limite ? (() => { const d = deISO(o.fecha_limite); return `by ${d.getDate()} ${MESES[d.getMonth()]}`; })() : '';
   return `<li class="obj${h ? ' hecho' : ''}">
     ${control}
     <span class="obj-cuerpo"><span class="obj-t">${esc(o.texto)}</span>
-      <span class="etiqueta">${o.tipo !== 'casilla' ? esc(textoCifra(o)) : ''}${o.tipo !== 'casilla' && limite ? ' · ' : ''}${limite}${h && o.hecho_el ? ` · hecho` : ''}</span>
+      <span class="etiqueta">${o.tipo !== 'casilla' ? esc(textoCifra(o)) : ''}${o.tipo !== 'casilla' && limite ? ' · ' : ''}${limite}${h && o.hecho_el ? ` · done` : ''}</span>
       ${o.tipo !== 'casilla' && !h ? `<span class="barra" aria-hidden="true"><i style="--p:${p.toFixed(3)}"></i></span>` : ''}
     </span>
-    <button type="button" class="editar" data-acc="editar" data-id="${esc(o.id)}" aria-label="Editar ${esc(o.texto)}">${ICONO_EDITAR}</button>
+    <button type="button" class="editar" data-acc="editar" data-id="${esc(o.id)}" aria-label="Edit ${esc(o.texto)}">${ICONO_EDITAR}</button>
   </li>`;
 }
 
@@ -101,9 +101,9 @@ function tarjetaArea(a) {
   const l = objetivos.filter(o => o.area === a).sort((x, y) => (x.orden ?? 0) - (y.orden ?? 0));
   const h = l.filter(o => avance(o) >= 1).length;
   return `<section class="tarjeta ap">
-    <div class="tarjeta-cab"><h2>${esc(nombreArea(a))}</h2>${l.length ? `<span class="etiqueta">${h} de ${l.length}</span>` : ''}</div>
-    ${l.length ? `<ol class="objs">${l.map(filaObjetivo).join('')}</ol>` : '<p class="vacio">Aún no hay objetivos en esta área.</p>'}
-    <div class="acciones"><button type="button" class="enlace" data-acc="nuevo" data-area="${esc(a)}">Añadir en ${esc(nombreArea(a).toLowerCase())}</button></div>
+    <div class="tarjeta-cab"><h2>${esc(nombreArea(a))}</h2>${l.length ? `<span class="etiqueta">${h} of ${l.length}</span>` : ''}</div>
+    ${l.length ? `<ol class="objs">${l.map(filaObjetivo).join('')}</ol>` : '<p class="vacio">No goals in this area yet.</p>'}
+    <div class="acciones"><button type="button" class="enlace" data-acc="nuevo" data-area="${esc(a)}">Add to ${esc(nombreArea(a).toLowerCase())}</button></div>
   </section>`;
 }
 
@@ -127,15 +127,15 @@ function alHacerClic(e) {
 
 function formulario(o, area = 'fisico') {
   abrirFormulario({
-    titulo: o ? 'Editar objetivo' : 'Nuevo objetivo',
+    titulo: o ? 'Edit goal' : 'New goal',
     campos: [
-      { nombre: 'texto', etiqueta: 'Qué', valor: o?.texto || '', obligatorio: true },
-      { nombre: 'area', etiqueta: 'Área', tipo: 'select', valor: o?.area || area, opciones: areas().map(a => [a, nombreArea(a)]) },
-      { nombre: 'tipo', etiqueta: 'Cómo se cuenta', tipo: 'select', valor: o?.tipo || 'casilla', opciones: TIPOS },
-      { nombre: 'meta', etiqueta: 'Meta (cifra o kilos; no hace falta si es «hecho o no»)', tipo: 'number', valor: o?.meta ?? '' },
-      { nombre: 'paso', etiqueta: 'Cuánto suma cada + (normalmente 1)', tipo: 'number', valor: o?.paso ?? 1 },
-      { nombre: 'unidad', etiqueta: 'Unidad (opcional: clientes, horas…)', valor: o?.unidad || '' },
-      { nombre: 'fecha_limite', etiqueta: 'Fecha límite (opcional)', tipo: 'date', valor: o?.fecha_limite || '' },
+      { nombre: 'texto', etiqueta: 'What', valor: o?.texto || '', obligatorio: true },
+      { nombre: 'area', etiqueta: 'Area', tipo: 'select', valor: o?.area || area, opciones: areas().map(a => [a, nombreArea(a)]) },
+      { nombre: 'tipo', etiqueta: 'How it counts', tipo: 'select', valor: o?.tipo || 'casilla', opciones: TIPOS },
+      { nombre: 'meta', etiqueta: 'Target (number or kilos; not needed for "done or not")', tipo: 'number', valor: o?.meta ?? '' },
+      { nombre: 'paso', etiqueta: 'How much each + adds (usually 1)', tipo: 'number', valor: o?.paso ?? 1 },
+      { nombre: 'unidad', etiqueta: 'Unit (optional: clients, hours…)', valor: o?.unidad || '' },
+      { nombre: 'fecha_limite', etiqueta: 'Deadline (optional)', tipo: 'date', valor: o?.fecha_limite || '' },
     ],
     alGuardar: v => {
       const fila = { id: o?.id || nuevoId('obj'), area: v.area, tipo: v.tipo, texto: v.texto, meta: v.meta, paso: v.paso ?? 1, unidad: v.unidad || '',
